@@ -4,7 +4,7 @@ The `xjet` command runs your specs. Every flag sets the option of the same name 
 [configuration file](file), and a flag always wins over the file.
 
 ```bash
-xjet [options] [paths or globs...]
+xjet [paths..] [options]
 ```
 
 Positional arguments are spec files, folders, or globs that narrow the run, the same as `--suites`.
@@ -27,16 +27,29 @@ Positional arguments are spec files, folders, or globs that narrow the run, the 
 | `-b`, `--bail` | | `false` | Stop the run at the first failed suite. |
 | `-w`, `--watch` | | `false` | Rerun affected suites when files change. |
 | `-v`, `--verbose` | | `false` | List every test, and keep xJet, Node.js, and `node_modules` frames in stack traces. |
-| `--coverage` | | `false` | Collect V8 coverage and report it. See [Coverage](coverage). |
+| `--coverage`, `--collectCoverage` | | `false` | Collect V8 coverage and write the coverage reports. See [Coverage](coverage). |
+| `--coverageDirectory` | folder | `coverage` | Folder that receives the coverage report files. |
+| `--coverageReporters` | names | `clover json lcov text` | Coverage reporters, by Jest's names. Repeatable. |
+| `--collectCoverageFrom` | globs | all imported sources | Files to report coverage for; a leading `!` leaves files out. Repeatable. |
+| `--coveragePathIgnorePatterns` | regexes | specs, `node_modules` | Files to leave out of coverage. Repeatable. |
+| `--coverageThreshold` | JSON | none | Coverage minimums, as Jest's `coverageThreshold`, such as `'{"global":{"lines":80}}'`. |
 | `--randomize` | | `false` | Shuffle the test order inside each describe. |
 | `--seed` | n | random | Seed of the shuffle. Implies `--randomize`. |
 | `--clearMocks` | | `false` | Clear the calls of every mock before each test. |
 | `--resetMocks` | | `false` | Reset every mock before each test. |
 | `--restoreMocks` | | `false` | Restore every mock and stub before each test. |
-| `-h`, `--help` | | | Show the help text. |
+| `-h`, `--help` | | | Show the options, grouped under `xJet Options:`, with usage examples. |
 | `--version` | | | Show the installed version. |
 
-Repeatable flags are given once per value: `-f parser -f lexer`.
+Repeatable flags are given once per value, `-f parser -f lexer`, or with several values after one flag, `-f parser lexer`.
+Since a list flag takes every value after it, put paths before list flags: `xjet src/a.spec.ts --coverageReporters text`.
+A boolean flag can be turned off from the command line with its `--no-` form, such as `--no-bail`, to override a config file that turns it on.
+An unknown flag, or a value that is not one of the choices, stops the run before it starts and exits with code `2`.
+
+::: info 🧭 Parsing
+The command line is parsed with [yargs](https://yargs.js.org/) in two passes, the same way [xBuild](https://remotex-labs.github.io/xBuild/) does:
+`--config` is read first, so the config file loads before anything else, then the full, strict parse runs.
+:::
 
 ## Selecting tests
 
@@ -62,8 +75,32 @@ and passing it as JSON avoids any escaping.
 
 ## Watch mode
 
-`--watch` runs the specs once and then stays open. When a file changes, xJet reruns only the specs whose bundled inputs
-include that file, and a newly created spec file runs on its own. Press `Ctrl+C` to stop.
+```bash
+xjet --watch          # or -w, or watch: true in the config file
+xjet src/parser -w    # watch only the specs in one folder
+```
+
+`--watch` runs the specs once and then stays open, the same way [xBuild](https://remotex-labs.github.io/xBuild/) watch mode does:
+
+- A change to a spec, or to any file that a spec bundles, reruns that spec only, and a new spec file runs on its own.
+- A change to the config file reloads it, applies the command-line flags over it again, and runs every spec.
+- Each rerun clears the screen and says why it runs, such as `↻ 2 files changed`.
+- Runs never overlap. A change during a run waits for the run to finish.
+
+After every run a status line shows whether the last results pass, such as `◌ watching · 1 failing · press h for shortcuts`.
+On a terminal, single keys drive it without Enter:
+
+| Key | Action |
+| --- | --- |
+| `h` | Show the shortcuts. |
+| `a` | Run every spec. |
+| `f` | Rerun only the specs that failed. |
+| `r` | Reload the config file and run every spec. |
+| `v` | Toggle [`--verbose`](#options) for the next runs. |
+| `c` | Clear the screen. |
+| `q`, `Ctrl+C` | Quit, with exit code `0` when the last results pass and `1` otherwise. |
+
+When the output is not a terminal, keys are off and watch mode only reruns on changes.
 
 ## Randomized order
 

@@ -54,6 +54,7 @@ Three keys merge differently:
 | `restoreMocks` | `boolean` | `false` | Restore every mock and stub before each test. |
 | `coverage` | `boolean \| CoverageOptions` | off | Coverage settings. See [Coverage](coverage). |
 | `build` | esbuild `BuildOptions` | see below | Options for bundling the specs. |
+| `testRunners` | `Array<TestRunnerInterface>` | none | Run the suites on remote environments instead of local workers. See [Remote Runners](runners). |
 
 ## Build options
 
@@ -116,8 +117,8 @@ export default {
 ```
 
 ::: warning 🗄️ Removed in 2.0
-`userArgv` and `testRunners` (external runners) are no longer read. They are documented in the
-[1.5 configuration file](/v1.5.x/configuration/file).
+`userArgv` is no longer read; it is documented in the [1.5 configuration file](/v1.5.x/configuration/file).
+`testRunners` is still read, with a JSON protocol in place of the 1.x packets; see [Remote Runners](runners).
 :::
 
 ## See also

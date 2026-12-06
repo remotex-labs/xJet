@@ -9,18 +9,35 @@ import type { FakeTimerInterface, WaitForOptionsInterface } from '@runtime/timer
  *
  * @remarks
  * Test timeouts and the async helpers run on these, so they keep working while fake timers are installed.
+ * An environment without timers, such as a minimal remote sandbox, leaves `setTimeout` and `clearTimeout` unset:
+ * tests then run without timeouts, and the waits fall back to microtask turns.
  *
  * @since 2.0.0
  */
 
 export const real = {
     now: Date.now,
-    setTimeout: globalThis.setTimeout,
-    clearTimeout: globalThis.clearTimeout,
+    clock: (): number => (typeof performance === 'object' ? performance.now() : Date.now()),
+    setTimeout: <typeof globalThis.setTimeout | undefined> globalThis.setTimeout,
+    clearTimeout: <typeof globalThis.clearTimeout | undefined> globalThis.clearTimeout,
     setInterval: globalThis.setInterval,
     clearInterval: globalThis.clearInterval,
-    setImmediate: globalThis.setImmediate
+    setImmediate: <(callback: () => void) => unknown> (globalThis.setImmediate ?? ((callback: () => void): unknown =>
+        typeof globalThis.setTimeout === 'function' ? globalThis.setTimeout(callback, 0) : Promise.resolve().then(callback)))
 };
+
+/**
+ * Waits for the next turn of the event loop, or for the next microtask turn where the environment has no timers.
+ *
+ * @param ms - How long to wait when timers exist, `0` by default
+ * @returns A promise that resolves after the wait
+ *
+ * @since 2.0.0
+ */
+
+export function sleep(ms: number = 0): Promise<void> {
+    return new Promise<void>(resolve => real.setTimeout ? real.setTimeout(resolve, ms) : real.setImmediate(resolve));
+}
 
 /**
  * The scheduled fake timers, keyed by id.
@@ -240,7 +257,7 @@ export function runOnlyPendingTimers(): void {
  */
 
 export function flushPromises(): Promise<void> {
-    return new Promise(resolve => real.setImmediate(resolve));
+    return new Promise<void>(resolve => real.setImmediate(resolve));
 }
 
 /**
@@ -332,6 +349,6 @@ export async function waitFor<T>(check: () => T | Promise<T>, options: WaitForOp
         }
 
         if (real.now() >= deadline) throw lastError ?? new Error(`waitFor timed out after ${ timeout } ms.`);
-        await new Promise(resolve => real.setTimeout(resolve, interval));
+        await sleep(interval);
     }
 }

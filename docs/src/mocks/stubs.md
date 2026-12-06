@@ -19,6 +19,12 @@ test('uses the injected fetch', async () => {
 });
 ```
 
+::: warning ⚠️ Assigning a global directly
+A spec shares the real `globalThis` of its worker, so `globalThis.fetch = fake` or `process.env.X = '1'` stays set
+for every later test in the file. `stubGlobal` and `stubEnv` record the original, and `unstubAll` or
+`restoreAllMocks` puts it back. See [How a run works](../guide#how-a-run-works).
+:::
+
 ## API
 
 | Function | Description |

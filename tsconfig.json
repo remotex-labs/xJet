@@ -1,6 +1,7 @@
 {
     "compilerOptions": {
         "strict": true,
+        "experimentalDecorators": true,
         "target": "ESNext",
         "module": "ESNext",
         "baseUrl": ".",
@@ -23,23 +24,35 @@
             "node"
         ],
         "paths": {
-            "@host/*": [
-                "src/host/*"
+            "@services/*": [
+                "src/services/*"
             ],
-            "@config/*": [
-                "src/config/*"
+            "@providers/*": [
+                "src/providers/*"
             ],
-            "@events/*": [
-                "src/events/*"
+            "@constants/*": [
+                "src/constants/*"
             ],
-            "@report/*": [
-                "src/report/*"
+            "@interfaces/*": [
+                "src/interfaces/*"
+            ],
+            "@components/*": [
+                "src/components/*"
             ],
             "@runtime/*": [
                 "src/runtime/*"
             ],
+            "@argv/*": [
+                "src/modules/argv/*"
+            ],
+            "@reports/*": [
+                "src/modules/reports/*"
+            ],
             "@coverage/*": [
-                "src/coverage/*"
+                "src/modules/coverage/*"
+            ],
+            "@watch/*": [
+                "src/modules/watch/*"
             ]
         }
     },

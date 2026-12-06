@@ -2,20 +2,26 @@
 
 xJet collects code coverage from V8 without any external library. Each worker records precise block coverage while its
 suite runs, the host maps it through the bundle's source map back to your TypeScript, and the results of all suites are
-merged into one report of lines, functions, and branches.
+merged. The table, the reporters, the settings, and the thresholds follow Jest, so a Jest setup carries over.
 
 ```bash
 xjet --coverage
 ```
 
 ```text
-File                 │  % Lines │  % Funcs │ % Branch │ Uncovered lines
-─────────────────────┼──────────┼──────────┼──────────┼─────────────────
-src/math.ts          │   100.00 │   100.00 │   100.00 │
-src/parser.ts        │    91.30 │    87.50 │    80.00 │ 42-45, 61
-─────────────────────┼──────────┼──────────┼──────────┼─────────────────
-All files            │    94.12 │    90.91 │    85.71 │
+---------------------|---------|----------|---------|---------|-------------------
+File                 | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+---------------------|---------|----------|---------|---------|-------------------
+All files            |    95.1 |    86.25 |   91.42 |    95.1 |
+ src/components      |    89.9 |    86.66 |   85.71 |    89.9 |
+  ansi.component.ts  |      68 |      100 |   33.33 |      68 | 17-19,21-22,42-44
+  xterm.component.ts |   96.42 |    86.66 |     100 |   96.42 | 303-304,317
+ src/services        |   96.19 |       86 |   95.23 |   96.19 |
+  ast.service.ts     |     100 |    88.88 |     100 |     100 |
+---------------------|---------|----------|---------|---------|-------------------
 ```
+
+Each percentage is green from 80, yellow from 50, and red below, as Istanbul colors them.
 
 ## Configuration
 
@@ -31,46 +37,131 @@ export default {
         enabled: true,
         include: [ 'src/**' ],
         exclude: [ 'src/**/*.spec.ts', 'src/generated/**' ],
-        reporters: [ 'text', 'lcov' ],
-        thresholds: { lines: 90, functions: 90, branches: 80 }
+        reporters: [ [ 'text', { skipFull: true } ], 'json', 'lcov', 'cobertura' ],
+        directory: 'reports/coverage',
+        thresholds: { global: { lines: 90, branches: 80 }, './src/core/': { lines: 100 } }
     }
 } satisfies xJetConfig;
 ```
 
-| Option | Type | Default | Description |
+| Option | Jest name | Default | Description |
 | --- | --- | --- | --- |
-| `enabled` | `boolean` | `false` | Whether to collect coverage. `--coverage` sets it. |
-| `include` | `Array<string \| RegExp>` | `[ '**' ]` | Source files to report, as globs or regular expressions relative to the project. |
-| `exclude` | `Array<string \| RegExp>` | specs and `node_modules` | Source files to leave out. Setting it replaces the default list. |
-| `reporters` | `Array<'text' \| 'lcov' \| 'json'>` | `[ 'text' ]` | The report formats. |
-| `directory` | `string` | `'coverage'` | Folder that receives the `lcov` and `json` reports. |
-| `thresholds` | `{ lines?, functions?, branches? }` | none | Minimum percentages; the run fails below them. |
+| `enabled` | `collectCoverage` | `false` | Whether to collect coverage. `--coverage` sets it. |
+| `include` | `collectCoverageFrom` | `[ '**' ]` | Source files to report, as globs or regular expressions relative to the project. |
+| `exclude` | `coveragePathIgnorePatterns` | specs and `node_modules` | Source files to leave out. |
+| `reporters` | `coverageReporters` | `[ 'clover', 'json', 'lcov', 'text' ]` | The reporters, by name or as `[ name, options ]`. See [Reports](#reports). |
+| `directory` | `coverageDirectory` | `'coverage'` | Folder that receives the report files. |
+| `thresholds` | `coverageThreshold` | none | Minimums that fail the run. See [Thresholds](#thresholds). |
+
+### Jest names
+
+Every option also works under its Jest name, at the top of the config file and on the command line,
+so a Jest configuration carries over. A Jest name wins over the matching `coverage` key.
+
+```ts
+export default {
+    collectCoverage: true,
+    coverageDirectory: 'reports/coverage',
+    coverageReporters: [ 'text-summary', 'cobertura' ],
+    collectCoverageFrom: [ 'src/**/*.ts', '!src/**/*.d.ts' ],
+    coveragePathIgnorePatterns: [ '/generated/' ],
+    coverageThreshold: { global: { lines: 80 } }
+} satisfies xJetConfig;
+```
+
+```bash
+xjet --coverage --coverageReporters text-summary cobertura --coverageDirectory reports/coverage
+xjet --coverage --collectCoverageFrom 'src/**' '!src/legacy/**' --coverageThreshold '{"global":{"lines":80}}'
+```
+
+`collectCoverageFrom` entries that start with `!` leave files out, and `coveragePathIgnorePatterns` entries are regular
+expressions tested against each path, as in Jest. Both add to the default exclusions, so specs and `node_modules` stay out.
 
 ## Reports
 
+The reporters and the files they write match Jest's, so any tool that reads Jest coverage reads xJet's.
+
 | Reporter | Output |
 | --- | --- |
-| `text` | The table above, printed after the run, with the uncovered line ranges of each file. |
-| `lcov` | `<directory>/lcov.info`, the format Codecov, Coveralls, and editor plugins read. |
-| `json` | `<directory>/coverage.json`: the totals, and per file the metrics, the hit count of every line, and the functions and branches. |
+| `text` | The table above, printed after the run. |
+| `text-summary` | The four totals, statements, branches, functions, and lines, printed after the run. |
+| `text-lcov` | The LCOV data, printed. |
+| `teamcity` | TeamCity service messages with the totals, printed into the build log. |
+| `json` | `coverage-final.json` in the Istanbul format, with the statement, function, and branch maps of every file. |
+| `json-summary` | `coverage-summary.json`: the totals and the metrics of every file. |
+| `lcov` | `lcov.info`, and an HTML report in `lcov-report/`. |
+| `lcovonly` | `lcov.info` only. |
+| `html` | An HTML report: `index.html` with every folder and file, and a page per file with its lines marked. |
+| `clover` | `clover.xml`, with one package per folder. |
+| `cobertura` | `cobertura-coverage.xml`, which GitLab and Azure DevOps read for merge request coverage. |
+| `none` | Nothing. |
+
+Every file goes to the coverage directory, created only when a reporter writes to it.
+A reporter given as `[ name, options ]` takes these options:
+
+| Option | Reporters | Description |
+| --- | --- | --- |
+| `file` | all | The file name inside the coverage directory; a printed reporter then writes to this file instead. |
+| `subdir` | `html`, `lcov` | The folder of the HTML report inside the coverage directory. |
+| `skipFull` | `text` | Leave out the files whose every metric is 100%. |
+| `skipEmpty` | `text`, `html` | Leave out the files that have nothing to cover. |
+| `maxCols` | `text` | The widest the table may be, the terminal width by default. |
+
+```ts
+reporters: [ [ 'text', { skipFull: true } ], [ 'json', { file: 'coverage.json' } ], [ 'html', { subdir: 'html' } ] ]
+```
+
+### Showing coverage in WebStorm
+
+WebStorm and the other JetBrains IDEs color covered and uncovered lines from these files.
+Run xJet with `--coverage`, then open **Run | Show Coverage Data**, add `coverage/coverage-final.json` (or `coverage/lcov.info`),
+and select it. The editor gutter then marks every line by its hit count.
 
 ## Thresholds
 
-When a percentage of the whole run falls below its threshold, xJet prints which one failed and exits with code `1`,
-even if every test passed.
+When coverage falls below a threshold, xJet prints which one failed and exits with code `1`, even if every test passed.
+Thresholds work as Jest's `coverageThreshold` does:
 
 ```ts
-coverage: {
-    enabled: true,
-    thresholds: { lines: 90, branches: 75 }
+thresholds: {
+    global: { lines: 90, branches: 80, statements: -10 },
+    './src/core/': { lines: 100 },
+    './src/parser.ts': { functions: 100 },
+    '**/*.service.ts': { branches: 70 }
 }
+```
+
+| Key | Checks |
+| --- | --- |
+| `global` | Every file that no other key took, together. |
+| A folder or file path | The files of that folder, or that file, together; they leave `global`. |
+| A glob | Each matching file on its own; they leave `global`. |
+
+A positive number is the lowest percentage, and a negative number the most items that may stay uncovered.
+A single set of minimums, such as `{ lines: 90 }`, is the same as `{ global: { lines: 90 } }`.
+The messages read as Jest's:
+
+```text
+xJet: "global" coverage threshold for lines (90%) not met: 85.71%
+xJet: Uncovered count for statements (12) exceeds "global" threshold (10)
+xJet: Coverage data for ./src/legacy/ was not found.
 ```
 
 ## What is reported
 
 Only source files that were bundled into at least one spec appear in the report, since coverage comes from the code
 that actually ran. A file that no spec imports is not listed as 0%.
+The helpers that esbuild adds to a bundle, such as module wrappers and export getters, are not counted as functions.
+A coverage run builds without tree shaking, so an exported function that no spec imports still counts, as uncovered, as in Jest.
 Packages loaded from `node_modules` and files outside the project are never reported.
+Coverage is counted per line, so `statements` and `lines` hold the same numbers.
+
+When nothing was collected, xJet prints why and writes no report files rather than empty ones:
+
+| Note | Cause |
+| --- | --- |
+| `Coverage was not collected: ... these suites ran on remote runners.` | The run used [remote runners](runners); coverage comes from V8 in local workers only. |
+| `Coverage was not collected: no source file that the specs import matches ...` | `include` or `collectCoverageFrom` matches none of the imported files. |
 
 ::: info 🗺️ Source maps
 The mapping from the bundled script back to each source file is done with
@@ -82,3 +173,4 @@ The mapping from the bundled script back to each source file is done with
 - [CLI Options](cli)
 - [Configuration File](file)
 - [Reporters](output)
+- [Remote Runners](runners)

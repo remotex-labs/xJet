@@ -2,7 +2,7 @@
  * Type-only imports erased during TypeScript compilation.
  */
 
-import type { LocationInterface } from '@events/interfaces/events.interface';
+import type { LocationInterface } from '@interfaces/events.interface';
 
 /**
  * A test or hook body, which may return a promise or take a `done` callback.

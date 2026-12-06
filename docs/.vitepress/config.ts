@@ -50,7 +50,8 @@ export default defineVersionedConfig({
                         { text: 'CLI Options', link: '/configuration/cli' },
                         { text: 'Configuration File', link: '/configuration/file' },
                         { text: 'Reporters', link: '/configuration/output' },
-                        { text: 'Coverage', link: '/configuration/coverage' }
+                        { text: 'Coverage', link: '/configuration/coverage' },
+                        { text: 'Remote Runners', link: '/configuration/runners' }
                     ]
                 },
                 {

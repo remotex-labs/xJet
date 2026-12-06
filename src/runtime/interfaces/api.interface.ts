@@ -73,7 +73,7 @@ export interface EachInterface<R extends 'test' | 'describe'> {
      * @since 2.0.0
      */
 
-    <T extends ReadonlyArray<unknown>>(table: ReadonlyArray<T>): EachResultType<R, [ ...T ]>;
+    <T>(table: ReadonlyArray<T>): EachResultType<R, T extends ReadonlyArray<unknown> ? [ ...T ] : [ T ]>;
 
     /**
      * Cases given one per argument, each passed whole as the only argument.

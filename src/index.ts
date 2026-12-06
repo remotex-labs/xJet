@@ -14,14 +14,21 @@ import type { DescribeDirectiveInterface, HookDirectiveType, TestDirectiveInterf
  * Exports types
  */
 
-export type { xJetConfig, ConfigInterface, CoverageOptionsInterface } from '@config/interfaces/config.interface';
-export type { FrameInterface, ResolvedErrorInterface } from '@host/stack';
-export type * from '@report/interfaces/reporter.interface';
+export type { xJetConfig, ConfigInterface, CoverageOptionsInterface, TestRunnerInterface } from '@interfaces/configuration.interface';
+export type { FrameInterface, ResolvedErrorInterface } from '@providers/interfaces/stack-provider.interface';
+export type * from '@reports/interfaces/reports-module.interface';
+export type { LogEntryInterface, SuiteResultInterface, SummaryInterface, TestResultInterface } from '@services/interfaces/runner-service.interface';
 export type * from '@runtime/interfaces/api.interface';
 export type { MockState } from '@runtime/mock/mock.state';
 export type { ModuleFactoryType } from '@runtime/mock/module.mock';
 export type { DeepPartialType } from '@runtime/mock/interfaces/mock-state.interface';
 export type { MockOfType, SpyOfType } from '@runtime/mock/interfaces/fn-mock.interface';
+
+/**
+ * Exports
+ */
+
+export { decodeMessage, encodeError, encodeEvent } from '@components/protocol.component';
 
 /**
  * Export global variables

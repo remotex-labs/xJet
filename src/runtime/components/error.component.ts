@@ -2,7 +2,7 @@
  * Type-only imports erased during TypeScript compilation.
  */
 
-import type { ErrorPayloadInterface } from '@events/interfaces/events.interface';
+import type { ErrorPayloadInterface } from '@interfaces/events.interface';
 
 /**
  * Imports

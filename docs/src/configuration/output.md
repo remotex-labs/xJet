@@ -18,10 +18,38 @@ The `json` and `junit` reports go to stdout, or to [`outputFile`](file#options) 
 
 ## Default
 
-On a terminal, the default reporter keeps a live area at the bottom of the screen: a spinner for every running suite
-with the test it is on, and a progress bar for the whole run. The area is redrawn in place with synchronized output,
-so it does not flicker. When a suite finishes, a `PASS` or `FAIL` line is printed above the live area, followed by
-the suite's [logs](../log) and failures.
+On a terminal, the run draws on a full screen built with [xAnsi](https://remotex-labs.github.io/xAnsi/):
+
+```text
+ xJet  running · 1 failed · 11 passed · 2 skipped · 1 running · 1 pending in 35 ms
+╭ Tests ──────────────────────────────────────────────────────────────────╮
+│  ⠧ src/fail.spec.ts                                                 35ms │
+│    ✗ broken › fails                                                  1ms │
+│    ⠧ broken › times out                                             16ms │
+│  ✓ src/math.spec.ts                                                  9ms │
+│❯   ✓ math › adds                                                     0ms │
+╰─────────────────────────────────────────────────────────────────────────╯
+╭ Details ────────────────────────────────────────────────────────────────╮
+│math › adds                                                               │
+│passed                                                                    │
+╰─────────────────────────────────────────────────────────────────────────╯
+██████████████████████████████████████████░░░░░░░░░░░░░░░░░░░░░░░░ suites
+```
+
+| Part | Content |
+| --- | --- |
+| Header | The state of the run, the failed, passed, skipped, and running tests, the suites still pending, and the elapsed time. |
+| Tests | Every spec file with its tests under it, added as the worker starts them, with a spinner while they run and their time. |
+| Details | The errors of the selected test or file, or its state when it passed. |
+| Progress | The finished suites out of all of them. |
+
+The list follows the running tests. The arrows, `j`, `k`, the mouse wheel, Page Up, Page Down, and Home move the selection
+and stop following, and End follows again. The layout adapts to the terminal: from 120 columns the details sit on the right,
+on a normal terminal they sit below the list, and below 22 rows they are hidden.
+
+When the run ends, the screen closes and the report prints in the familiar form, so it is what stays in the shell history:
+a `PASS` or `FAIL` line per suite, followed by its [logs](../log) and a `●` block per failed test.
+Pressing `q` or Ctrl+C before the end prints `Test run interrupted` instead and exits with code `130`.
 
 Each failure shows the error, a code frame of the first frame in your code, and the stack. Positions are mapped through
 the source maps to the TypeScript source with [xMap](https://remotex-labs.github.io/xMap/).
@@ -30,16 +58,20 @@ The run ends with a summary:
 
 | Line | Content |
 | --- | --- |
-| `Suites` | Failed and passed spec files. |
+| `Test Suites` | Failed and passed spec files. |
 | `Tests` | Failed, passed, skipped, and todo tests. |
 | `Time` | Wall time of the run. |
 | `Seed` | The shuffle seed, when the order was [randomized](cli#randomized-order). |
 
-When the output is not a TTY, such as a pipe or a CI log, the reporter prints the same information as plain lines with colors stripped.
-The `CI` environment variable also turns the live area off, and `NO_COLOR` turns colors off on a terminal. [`--verbose`](cli#options) lists every test, not only the failures.
+The last line is `Ran all test suites.`, or the bail message when [`--bail`](cli#options) stopped the run early.
+
+When the output is not a TTY, such as a pipe or a CI log, there is no screen: each suite prints as it finishes, with its colors.
+Colors are removed only when the `NO_COLOR` environment variable is set, wherever the output goes.
+The `CI` environment variable also turns the screen off. [`--verbose`](cli#options) lists every test, not only the failures.
 
 ::: tip 🎨 Terminal output
-The live area and colors are drawn with [xAnsi](https://remotex-labs.github.io/xAnsi/), the remotex-labs ANSI toolkit.
+The screen, its widgets, and the colors come from [xAnsi](https://remotex-labs.github.io/xAnsi/), the remotex-labs ANSI toolkit.
+Its [test runner guide](https://remotex-labs.github.io/xAnsi/guide/test-runner) walks through the same layout.
 :::
 
 ## JSON

@@ -2,7 +2,7 @@
  * Type-only imports erased during TypeScript compilation.
  */
 
-import type { ErrorPayloadInterface, WorkerEventType, WorkerOptionsInterface } from '@events/interfaces/events.interface';
+import type { ErrorPayloadInterface, WorkerEventType, WorkerOptionsInterface } from '@interfaces/events.interface';
 import type { BlockType, DescribeNodeInterface, FlagsInterface, HookInterface, HooksInterface, TestNodeInterface } from '@runtime/interfaces/suite.interface';
 
 /**
@@ -256,7 +256,8 @@ export function attributeError(error: unknown): boolean {
  * @remarks
  * A body that declares more parameters than the `.each` case provides takes a `done` callback,
  * and finishes when `done()` is called; `done(error)` fails it.
- * The timeout uses the real `setTimeout`, so fake timers cannot stop it.
+ * The timeout uses the real `setTimeout`, so fake timers cannot stop it,
+ * and an environment without `setTimeout` runs the body without a timeout.
  *
  * @since 2.0.0
  */
@@ -265,7 +266,8 @@ function runBlock(fn: BlockType, args: Array<unknown>, timeout: number, what: st
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     return new Promise<void>((resolve, reject) => {
-        timer = real.setTimeout(() => reject(new TimeoutError(timeout, what)), timeout);
+        // An environment without timers runs the body without a timeout
+        timer = real.setTimeout?.(() => reject(new TimeoutError(timeout, what)), timeout);
         const context = {};
 
         if (fn.length > args.length) {
@@ -275,7 +277,7 @@ function runBlock(fn: BlockType, args: Array<unknown>, timeout: number, what: st
         }
 
         Promise.resolve(fn.call(context, ...args)).then(() => resolve(), reject);
-    }).finally(() => real.clearTimeout(timer));
+    }).finally(() => real.clearTimeout?.(timer));
 }
 
 /**
@@ -404,7 +406,7 @@ export async function runSuite(options: WorkerOptionsInterface, emit: (event: Wo
             path: pathOf(test.parent),
             name: test.name,
             status: failed ? 'failed' : 'passed',
-            duration: performance.now() - start,
+            duration: real.clock() - start,
             errors,
             location: test.location
         });
@@ -428,7 +430,7 @@ export async function runSuite(options: WorkerOptionsInterface, emit: (event: Wo
     const runTest = async (test: TestNodeInterface, inherited: Array<ErrorPayloadInterface>): Promise<void> => {
         if (!selected(test)) return skip(test);
 
-        const start = performance.now();
+        const start = real.clock();
         runningPath = [ ...pathOf(test.parent), test.name ];
         emit({ kind: 'start', path: pathOf(test.parent), name: test.name });
 

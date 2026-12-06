@@ -43,37 +43,38 @@
         "xJet": "./dist/bash.js"
     },
     "scripts": {
-        "dev":              "xBuild -w",
-        "build":            "xBuild",
-        "build:clean":      "rm -rf ./dist && xBuild",
-
-        "test":             "xBuild && node dist/bash.js",
-        "test:coverage":    "xBuild && node dist/bash.js --coverage",
-
-        "lint":             "pnpm lint:md && pnpm lint:eslint && pnpm lint:typescript",
-        "lint:md":          "markdownlint \"**/*.md\" --ignore node_modules",
-        "lint:eslint":      "eslint . -c ./eslint.config.mjs",
-        "lint:typescript":  "xBuild --tc",
-
-        "docs:dev":         "vitepress dev docs",
-        "docs:build":       "vitepress build docs",
-        "docs:preview":     "vitepress preview docs"
+        "dev": "xBuild -w",
+        "build": "xBuild",
+        "build:clean": "rm -rf ./dist && xBuild",
+        "test": "xBuild && node dist/bash.js",
+        "test:coverage": "xBuild && node dist/bash.js --coverage",
+        "lint": "pnpm lint:md && pnpm lint:eslint && pnpm lint:typescript",
+        "lint:md": "markdownlint \"**/*.md\" --ignore node_modules",
+        "lint:eslint": "eslint . -c ./eslint.config.mjs",
+        "lint:typescript": "xBuild --tc",
+        "docs:dev": "vitepress dev docs",
+        "docs:build": "vitepress build docs",
+        "docs:preview": "vitepress preview docs"
     },
     "devDependencies": {
-        "eslint": "^10.6.0",
-        "vitepress": "^2.0.0-alpha.17",
-        "markdownlint-cli": "^0.49.0",
-        "typescript-eslint": "^8.62.1",
-        "eslint-plugin-tsdoc": "^0.5.2",
-        "eslint-plugin-perfectionist": "^5.9.1",
-        "@types/node": "^26.0.1",
-        "@viteplus/versions": "^2.0.2",
-        "@remotex-labs/xbuild": "^2.5.1"
+        "@remotex-labs/xbuild": "^3.1.1",
+        "@types/node": "^26.6.11",
+        "@types/yargs": "^17.0.35",
+        "@viteplus/versions": "^3.1.1",
+        "eslint": "^10.16.0",
+        "eslint-plugin-perfectionist": "^5.14.0",
+        "eslint-plugin-tsdoc": "^0.5.4",
+        "markdownlint-cli": "^0.50.1",
+        "typescript-eslint": "^8.74.0",
+        "vitepress": "^2.0.0-alpha.21"
     },
     "dependencies": {
-        "esbuild": "^0.28.1",
-        "@remotex-labs/xmap": "^6.0.1",
         "@remotex-labs/xansi": "^2.0.0",
-        "@remotex-labs/xjet-expect": "^3.0.0"
+        "@remotex-labs/xinject": "^1.0.0",
+        "@remotex-labs/xjet-expect": "^3.0.0",
+        "@remotex-labs/xmap": "^6.0.1",
+        "@remotex-labs/xobservable": "^1.1.0",
+        "esbuild": "^0.28.2",
+        "yargs": "^18.2.0"
     }
 }

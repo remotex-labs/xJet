@@ -2,7 +2,7 @@
  * Type-only imports erased during TypeScript compilation.
  */
 
-import type { ErrorPayloadInterface, LogLevelType, WorkerEventType, WorkerOptionsInterface } from '@events/interfaces/events.interface';
+import type { WorkerEventType, WorkerOptionsInterface } from '@interfaces/events.interface';
 
 /**
  * Imports
@@ -12,20 +12,11 @@ import { format } from 'node:util';
 import { dirname } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { runInThisContext } from 'node:vm';
 import { createRequire } from 'node:module';
-import * as timers from '@runtime/timers/timers';
 import { Session } from 'node:inspector/promises';
-import { expect } from '@remotex-labs/xjet-expect';
-import { spyOnImplementation } from '@runtime/mock/spy.mock';
+import { constants, runInThisContext } from 'node:vm';
 import { parentPort, workerData } from 'node:worker_threads';
-import { toPayload } from '@runtime/components/error.component';
-import { mockModule, moduleStub } from '@runtime/mock/module.mock';
-import { stubEnv, stubGlobal, unstubAll } from '@runtime/mock/stub';
-import { mockImplementation, fnImplementation } from '@runtime/mock/fn.mock';
-import { callSite, setScriptFile } from '@runtime/components/location.component';
-import { attributeError, clearAllMocks, createDescribeApi, createHookApi, createTestApi } from '@runtime/suite';
-import { resetAllMocks, restoreAllMocks, root, runningPath, runSuite, setDefaultTimeout } from '@runtime/suite';
+import { executeSuite, installGlobals } from '@runtime/bootstrap';
 
 /**
  * The options that the host passed to this worker.
@@ -34,8 +25,6 @@ import { resetAllMocks, restoreAllMocks, root, runningPath, runSuite, setDefault
  */
 
 const options = <WorkerOptionsInterface> workerData;
-
-Error.stackTraceLimit = 50;
 
 /**
  * Sends an event to the host.
@@ -48,69 +37,6 @@ Error.stackTraceLimit = 50;
 function emit(event: WorkerEventType): void {
     parentPort!.postMessage(event);
 }
-
-/**
- * Builds a log function that sends its arguments to the host instead of writing them.
- *
- * @param level - The level of the log line
- * @returns The function
- *
- * @remarks
- * The arguments are formatted like `console.log` formats them, `%s` placeholders included.
- * The host prints the line under its suite, so output never interleaves with the live report.
- *
- * @since 2.0.0
- */
-
-function logger(level: LogLevelType): (...args: Array<unknown>) => void {
-    return (...args: Array<unknown>): void => {
-        emit({ kind: 'log', level, message: format(...args), path: runningPath, location: callSite() });
-    };
-}
-
-const log = {
-    log: logger('info'),
-    info: logger('info'),
-    warn: logger('warn'),
-    error: logger('error'),
-    debug: logger('debug')
-};
-
-Object.assign(console, { ...log, trace: log.debug });
-
-Object.assign(globalThis, {
-    expect,
-    it: createTestApi(),
-    test: createTestApi(),
-    describe: createDescribeApi(),
-    beforeAll: createHookApi('beforeAll'),
-    afterAll: createHookApi('afterAll'),
-    beforeEach: createHookApi('beforeEach'),
-    afterEach: createHookApi('afterEach'),
-    fail: (message = 'fail() was called.'): never => {
-        throw Object.assign(new Error(message), { name: 'FailError' });
-    },
-    xJet: {
-        ...log,
-        ...timers,
-        fn: fnImplementation,
-        mock: (target: unknown, implementation?: never): unknown =>
-            typeof target === 'string' ? mockModule(target, implementation!) : mockImplementation(target, implementation),
-        spyOn: spyOnImplementation,
-        stubEnv,
-        stubGlobal,
-        unstubAll,
-        clearAllMocks,
-        resetAllMocks,
-        restoreAllMocks
-    },
-    require: createSuiteRequire(options.source),
-    module: { exports: {} },
-    __filename: options.source,
-    __dirname: dirname(options.source),
-    __xJetUrl: pathToFileURL(options.source).href,
-    __xJetModule: moduleStub
-});
 
 /**
  * Builds the `require` of the suite, whose package exports can be mocked.
@@ -146,6 +72,27 @@ function createSuiteRequire(source: string): NodeJS.Require {
 }
 
 /**
+ * Drops the warning that Node.js prints the first time a suite uses `import()`.
+ *
+ * @remarks
+ * The suite runs with `USE_MAIN_CONTEXT_DEFAULT_LOADER` so `import()` works, which Node.js still marks experimental.
+ * The warning concerns xJet's own setup, not the code under test, so only that one warning is dropped;
+ * every other warning reaches the report as before.
+ *
+ * @since 2.0.0
+ */
+
+function silenceLoaderWarning(): void {
+    const emitWarning = process.emitWarning;
+    process.emitWarning = <typeof process.emitWarning> function (this: NodeJS.Process, warning: string | Error, ...args: Array<unknown>): void {
+        const message = typeof warning === 'string' ? warning : warning.message;
+        if (message.includes('USE_MAIN_CONTEXT_DEFAULT_LOADER')) return;
+
+        return Reflect.apply(emitWarning, this, [ warning, ...args ]);
+    };
+}
+
+/**
  * Starts V8 precise coverage for this worker.
  *
  * @returns The inspector session, or `undefined` when coverage is off
@@ -167,50 +114,41 @@ async function startCoverage(): Promise<Session | undefined> {
 }
 
 /**
- * Runs the suite script and its tests, then reports the end of the suite.
+ * Runs the suite in this worker: the test API and the CommonJS variables as globals, then the suite script itself.
  *
  * @remarks
- * Errors outside any test, such as a throw while the script registers its tests
- * or an uncaught error between two tests, become errors of the suite.
+ * The script runs in this context, so its top-level declarations become globals that `xJet.mock` can reach,
+ * and the default loader lets `import()` in a spec or in the code under test load modules as Node.js would.
  *
  * @since 2.0.0
  */
 
 async function main(): Promise<void> {
-    const start = performance.now();
-    const errors: Array<ErrorPayloadInterface> = [];
-    const onError = (error: unknown): void => {
-        if (!attributeError(error)) errors.push(toPayload(error));
-    };
-
-    process.on('uncaughtException', onError);
-    process.on('unhandledRejection', onError);
-    setScriptFile(options.script);
-    setDefaultTimeout(options.timeout);
+    Error.stackTraceLimit = 50;
+    silenceLoaderWarning();
+    installGlobals(options, emit, format, {
+        require: createSuiteRequire(options.source),
+        module: { exports: {} },
+        __filename: options.source,
+        __dirname: dirname(options.source),
+        __xJetUrl: pathToFileURL(options.source).href
+    });
 
     const session = await startCoverage();
+    await executeSuite(options, emit, () => {
+        runInThisContext(readFileSync(options.script, 'utf8'), {
+            filename: options.script,
+            importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER
+        });
+    }, async () => {
+        if (!session) return undefined;
 
-    try {
-        runInThisContext(readFileSync(options.script, 'utf8'), { filename: options.script });
-        if (root.children.length === 0) errors.push({ name: 'Error', message: 'The suite does not declare any test.' });
-        else await runSuite(options, emit);
-
-        // A timer turn and an immediate turn more, so errors from work that a test left running still land in this suite
-        await new Promise(resolve => timers.real.setTimeout(resolve, 0));
-        await new Promise(resolve => timers.real.setImmediate(resolve));
-    } catch (error) {
-        errors.push(toPayload(error));
-    }
-
-    let coverage: Array<unknown> | undefined;
-    if (session) {
         const { result } = await session.post('Profiler.takePreciseCoverage');
         const url = pathToFileURL(options.script).href;
-        coverage = result.filter(script => script.url === url || script.url === options.script).map(script => script.functions).flat();
         session.disconnect();
-    }
 
-    emit({ kind: 'done', duration: performance.now() - start, errors, coverage });
+        return result.filter(script => script.url === url || script.url === options.script).flatMap(script => script.functions);
+    });
 }
 
 main();

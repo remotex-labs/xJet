@@ -70,9 +70,9 @@ npx xjet --coverage      # with a coverage report
 npx xjet --watch         # rerun specs when their files change
 ```
 
-On a terminal, xJet shows a live area with a spinner for each running suite, the test it is on, and a progress bar.
-Each suite prints a `PASS` or `FAIL` block when it finishes, with its logs and failures, and the run ends with a summary of suites, tests, and time.
-In CI or when the output is not a TTY, the same information is printed as plain lines without colors.
+On a terminal, xJet draws a full screen with every file and test as it runs, the details of the selected test, and a progress bar.
+When the run ends, the screen closes and a `PASS` or `FAIL` block prints per suite, with its logs and failures, followed by a summary of suites, tests, and time.
+In CI or when the output is not a TTY, the same information is printed as plain lines, with colors; set `NO_COLOR` to remove them.
 
 The process exits with `0` when every suite passed, `1` when a test, a suite, or a coverage threshold failed, or no spec was found,
 and `2` when the run could not start, such as for an unknown flag or a broken config file.
@@ -88,6 +88,26 @@ and `2` when the run could not start, such as for an unknown flag or a broken co
 | Coverage | When [coverage](configuration/coverage) is on, V8 block coverage from every worker is mapped to sources and merged. |
 
 A spec that fails to compile is reported as a failed suite on its own, and the other suites still run.
+
+::: warning ⚠️ Specs share the real globals of their worker
+Since 2.0, a spec runs against the real `globalThis` of its worker, not a copy, so a global it changes stays changed
+for every later test in the same file. Each spec file still gets a fresh worker, so nothing leaks into other files.
+
+This also brings out bugs that 1.x hid. Some globals, `process` among them, are accessors: copying their descriptors
+onto another object keeps the setter, so code that then assigns an override through that object replaces the host's value.
+
+```ts
+const base = {};
+Object.defineProperties(base, Object.getOwnPropertyDescriptors(globalThis));
+Object.assign(base, { process: { cwd: () => '/fake' } }); // [!code error]
+process.platform; // undefined - the real process was replaced
+```
+
+Define the override with `Object.defineProperty(base, 'process', { value, writable: true, configurable: true })` instead,
+so it shadows the copied accessor rather than calling it.
+In a spec, change globals with [`xJet.stubGlobal`](mocks/stubs) or [`xJet.spyOn`](mocks/spy), which
+[`restoreAllMocks`](mocks/stubs#restoring-with-the-mocks) puts back, rather than assigning them directly.
+:::
 
 ## Errors
 

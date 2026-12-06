@@ -43,6 +43,18 @@ export const config: xBuildConfig = {
                 }
             }
         },
+        remote: {
+            declaration: false,
+            esbuild: {
+                format: 'iife',
+                platform: 'neutral',
+                packages: 'bundle',
+                sourcemap: false,
+                entryPoints: {
+                    'remote': 'src/remote.ts'
+                }
+            }
+        },
         index: {
             esbuild: {
                 entryPoints: {
