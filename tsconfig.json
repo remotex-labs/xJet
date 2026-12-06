@@ -23,45 +23,29 @@
             "node"
         ],
         "paths": {
-            "@errors/*": [
-                "src/errors/*"
+            "@host/*": [
+                "src/host/*"
             ],
-            "@services/*": [
-                "src/services/*"
+            "@config/*": [
+                "src/config/*"
             ],
-            "@providers/*": [
-                "src/providers/*"
+            "@events/*": [
+                "src/events/*"
             ],
-            "@components/*": [
-                "src/components/*"
+            "@report/*": [
+                "src/report/*"
             ],
-            "@shared/*": [
-                "src/modules/shared/*"
+            "@runtime/*": [
+                "src/runtime/*"
             ],
-            "@targets/*": [
-                "src/modules/targets/*"
-            ],
-            "@reports/*": [
-                "src/modules/reports/*"
-            ],
-            "@packets/*": [
-                "src/modules/packets/*"
-            ],
-            "@symlinks/*": [
-                "src/modules/symlinks/*"
-            ],
-            "@messages/*": [
-                "src/modules/messages/*"
-            ],
-            "@configuration/*": [
-                "src/configuration/*"
+            "@coverage/*": [
+                "src/coverage/*"
             ]
         }
     },
     "include": [
-        "src/index.ts",
-        "includes/**/*.ts",
-        "src/modules/shared/shared.module.ts"
+        "src/**/*.ts",
+        "includes/**/*.ts"
     ],
     "exclude": [
         "dist",

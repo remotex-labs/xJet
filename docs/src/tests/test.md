@@ -1,15 +1,6 @@
-# Test
+# Tests
 
-The `test` directive is used to define individual test cases.
-Like `describe`, it supports several modifiers to enhance workflow,
-filter which tests are executed, and mark tests as pending or expected to fail.
-
-## `test`
-
-Defines a single test with a description and an implementation.
-Accepts an optional timeout (in milliseconds).
-
-**Example:**
+`test` registers one test case. `it` is the same function under another name.
 
 ```ts
 test('adds numbers', () => {
@@ -17,135 +8,120 @@ test('adds numbers', () => {
 });
 ```
 
-## `test.skip`
-
-Skips a test, preventing it from running but showing it in reports.
-
 ```ts
-test.skip('temporarily disabled', () => { 
-    /* This code will NOT run */
-});
+test(name: string, fn?: () => unknown, timeout?: number): void
 ```
 
-## `test.only`
+| Argument | Description |
+| --- | --- |
+| `name` | The test name. Together with its describes it forms the full name, such as `math > adds numbers`. |
+| `fn` | The body. A test without a body is a todo. |
+| `timeout` | The timeout in milliseconds; the configured [`timeout`](../configuration/file#options) (5000) when omitted. |
 
-Runs *only* those tests marked with `.only`. All other tests are skipped.  
-If multiple `test.only` cases exist, **all of them will run** (not just one).  
-This affects only the individual tests marked with `.only`.
+A test fails when its body throws, returns a rejected promise, fails an assertion, calls `done` with an error, or
+runs past its timeout. An uncaught exception or unhandled rejection while the test runs also fails it.
+
+## Modifiers
+
+| Modifier | Effect |
+| --- | --- |
+| `test.skip` | Reported as skipped; the body never runs. |
+| `test.only` | Runs alone: when any test or describe in the spec is `.only`, every other test in that spec is skipped. |
+| `test.todo` | Reported as todo; a body, if given, never runs. |
+| `test.failing` | Expected to fail: the test passes when the body fails, and fails when the body passes. |
+| `test.each` | Registers one test per case. See [Each](each). |
+
+Modifiers chain, so `test.only.each(...)` and `test.failing.each(...)` work. A chain that contradicts itself, such as
+`test.skip.only`, `test.todo.failing`, or `test.skip.failing`, throws when the spec loads.
 
 ```ts
-test.only('runs exclusively', () => {
+test.skip('temporarily disabled', () => {
+    // never runs
+});
+
+test.only('runs alone', () => {
     expect(true).toBe(true);
 });
-test.only('this will also run', () => {
-    expect(1).toBe(1);
-});
 
+test.todo('handles unicode input');
+
+test.failing('known bug #42', () => {
+    expect(parse('')).toEqual([]); // fails today, so the test passes
+});
 ```
 
-> [!NOTE]
-> If several `test.only` tests exist, all will run.
-> If used alongside `describe.only`, both `describe.only` and `test.only` will filter and run all their respective marked tests.
+`.only` applies per spec file: other spec files in the run are not affected.
 
-## `test.todo`
+## Async tests
 
-Defines a test that acts as a reminder and isn't executed. It will not run, just appear in test outputs to indicate planned or pending tests.
+A body that returns a promise is awaited.
 
 ```ts
-test.todo('write this later');
-test.todo('write this later2', () => {
-    
+test('loads the user', async () => {
+    const user = await loadUser(1);
+    expect(user.name).toBe('Alice');
 });
 ```
 
-## `test.failing`
-
-Marks the test as expected to fail. Useful for documenting known issues or regressions.
+A body that declares one more parameter than its `.each` case provides receives a `done` callback, and the test
+finishes when `done()` is called. `done(error)` fails the test.
 
 ```ts
-test.failing('bug still exists', () => {
-    throw new Error('this will fail as expected');
+test('emits ready', done => {
+    server.once('ready', () => done());
+    server.start();
+});
+
+test.each([ 1, 2 ])('emits %d', (value, done) => {
+    emitter.once('value', received => {
+        expect(received).toBe(value);
+        done();
+    });
+    emitter.emit('value', value);
 });
 ```
 
-## `test.each`
+## Timeouts
 
-Used for parameterized/data-driven testing, letting you run the same test logic against multiple data sets.  
-Supports both array and template table formats.
-
-**Array Example:**
+The third argument overrides the default timeout for one test. The timeout runs on the real timers, so
+[fake timers](../mocks/timer) cannot stop or extend it.
 
 ```ts
-test.each(1, 2, 3)('is positive: %s', (value) => {
-    expect(value).toBeGreaterThan(0);
-});
+test('slow import', async () => {
+    await importLargeFile();
+}, 20_000);
 ```
 
-**Template Table Example:**
+## Failing a test on purpose
+
+The global `fail(message?)` throws, failing the running test with the message.
 
 ```ts
-test.each` a | b | sum ${ 1 } | ${ 2 } | ${ 3 } ${ 2 } | ${ 5 } | ${ 7 }`
-('adds $a + $b -> $sum', ({ a, b, sum }) => {
-    expect(a + b).toBe(sum);
+test('rejects a bad token', async () => {
+    try {
+        await verify('bad');
+        fail('verify() should have thrown');
+    } catch (error) {
+        expect(error).toBeInstanceOf(TokenError);
+    }
 });
-
-// OR
-
-test.each`
-    a       | b      | sum
-    ${ 1 }  | ${ 2 } | ${ 3 }
-    ${ 2 }  | ${ 5 } | ${ 7 }
-`('adds $a + $b -> $sum', ({ a, b, sum }) => {
-    expect(a + b).toBe(sum);
-});
-
 ```
 
-> See the [tests/each](/tests/each) section for more advanced usage, options, and best practices on parameterized test suites.
+## Counting assertions
 
-## Writing Asynchronous Tests
-
-All variations of `test` (`test`, `test.skip`, `test.only`, `test.each`, etc.) support asynchronous testing in two primary ways:
-
-1. **Promise-based / async functions:**
-
-   Use `async` as a prefix, and optionally specify a timeout:
-
-   ```ts
-   test('resolves promise', async () => {
-     await expect(fetchData()).resolves.toBeDefined();
-   });
-   ```
-
-2. **Callback (`done`) style:**
-
-   Accept a `done` callback parameter—call it when your async work is finished:
-
-   ```ts
-   test.each([1, 2, 3])('is positive: %s', (value, done) => {
-     expect(value).toBeGreaterThan(0);
-     done();
-   }, 5000);
-   ```
-
-- You can use both styles with all test variations, including `.only`, `.skip`, `.failing`, etc.
-- If the async test exceeds its timeout (default or specified), it will fail with a timeout error.
-
-## Timeout
-
-You can provide a timeout as the last argument for any form of `test` to control its maximum allowed execution time.
+`expect.assertions(n)` fails the test unless exactly `n` assertions ran, and `expect.hasAssertions()` fails it
+unless at least one ran. They catch callbacks that never fire.
 
 ```ts
-test('...', () => {
-    // ...
-}, 5000);
+test('calls back twice', () => {
+    expect.assertions(2);
+    forEachItem([ 1, 2 ], value => expect(value).toBeGreaterThan(0));
+});
 ```
 
-## Summary
+## See also
 
-- **`test`**: Defines an individual test.
-- **`test.skip`**: Skip specific tests (not-runnable, but visible).
-- **`test.only`**: Run ONLY specific tests — multiple `.only` tests all run if present; the rest are skipped.
-- **`test.todo`**: Mark tests as planned for the future (not runnable).
-- **`test.failing`**: Mark as expected to fail.
-- **`test.each`**: Repeat with all combinations of input parameters (data-driven).
+- [Describe](describe)
+- [Hooks](hooks)
+- [Each](each)
+- [Equality matchers](../xjet-expect/equality)

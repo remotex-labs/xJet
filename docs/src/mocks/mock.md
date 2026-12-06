@@ -1,131 +1,133 @@
-# xJet.mock – Mock Any Global Function, Method, Constructor, or Value
+# Mock
 
-The `xJet.mock()` utility enables you to replace existing global or object-bound functions,
-class methods, constructors, or even primitive values with powerful, controllable mocks.
-This allows you to intercept invocations, inspect arguments/results,
-return custom values, and later restore the original behavior seamlessly.
+`xJet.mock` replaces something that other code already uses. It has two forms:
 
-## What Does xJet.mock Do?
+| Form | Replaces | Lifetime |
+| --- | --- | --- |
+| `xJet.mock(binding, implementation?)` | One imported function, class, or value, where every importer sees it. | Until `mockRestore()` or `xJet.restoreAllMocks()`. |
+| `xJet.mock('module-id', factory)` | A whole module, by the id the spec imports it with. | The whole spec file. |
 
-- **Swaps out** an existing function, constructor, or value with a controllable mock.
-- **Tracks** calls, arguments, results, and instances (for functions and constructors).
-- **Customizes** behavior: supply new logic (mock implementation), return values, or errors.
-- **Restores** the original implementation or value at any time.
+## Mocking a binding
 
-## Mocking a Regular Function
+Pass the imported value itself. The binding that importers read becomes a [mock function](fn), so the same name is
+also the assertion target.
 
 ```ts
-function sayHello(name) {
+import { readFileSync } from 'fs';
+import { collectFiles } from './glob';
+import { build } from './build';
+
+test('builds every collected file', () => {
+    xJet.mock(collectFiles).mockReturnValue([ 'a.ts', 'b.ts' ]);
+    xJet.mock(readFileSync).mockReturnValue('export {}');
+
+    build('src');
+
+    expect(collectFiles).toHaveBeenCalledWith('src');
+    expect(readFileSync).toHaveBeenCalledTimes(2);
+});
+```
+
+The optional second argument is the implementation:
+
+```ts
+function sayHello(name: string): string {
     return `Hello, ${ name }!`;
 }
 
-test('some test', () => {
-    const sayHelloMock = xJet.mock(sayHello);
-    sayHelloMock.mockImplementation(() => 'Hi!');
-
+test('replaces and restores', () => {
+    const mock = xJet.mock(sayHello, () => 'Hi!');
     expect(sayHello('Bob')).toBe('Hi!');
 
-    sayHelloMock.mockRestore();
+    mock.mockRestore();
     expect(sayHello('Bob')).toBe('Hello, Bob!');
 });
 ```
 
-## Mocking a Constructor
+### Classes
+
+A class mock takes an implementation that returns the instance, which may be partial.
 
 ```ts
-class User {
-    name: string;
+import { UserService } from './user.service';
 
-    constructor(name: string) {
-        this.name = name;
-    }
-}
+test('uses a fake service', () => {
+    xJet.mock(UserService, () => ({ find: xJet.fn(() => ({ name: 'Alice' })) }));
 
-test('some test', () => {
-    const userMock = xJet.mock(User);
-    userMock.mockImplementation((name) => ({ name: name + ' (mocked)' }));
-
-    const instance = new User('Alice');
-    expect(instance.name).toBe('Alice (mocked)');
-
-    userMock.mockRestore();
-    const real = new User('Alice');
-    expect(real.name).toBe('Alice');
+    expect(new UserService().find(1).name).toBe('Alice');
 });
 ```
 
-## Mocking Primitive Values and Properties
+### Values
 
-You can also mock primitive values on objects:
-
-```ts
-// config.ts
-
-export const config = { apiUrl: 'https://api.example.com', timeout: 5000 };
-```
+Objects and other values can be mocked the same way; the implementation returns the replacement value.
 
 ```ts
 import { config } from './config';
 
-test('config override', () => {
-    const mockConfig = xJet.mock(config, () => ({
-        apiUrl: 'https://test-api.example.com',
-        timeout: 10000
-    }));
+test('overrides the config', () => {
+    const mock = xJet.mock(config, () => ({ apiUrl: 'https://test.example.com', timeout: 10 }));
+    expect(config.apiUrl).toBe('https://test.example.com');
 
-    expect(config.apiUrl).toBe('https://test-api.example.com');
-
-    apiUrlMock.mockRestore();
-    expect(config.apiUrl).toBe('https://api.example.com');
+    mock.mockRestore();
 });
-
 ```
 
-::: warning
-Important: `xJet.mock()` does not work with object properties like `config.apiUrl`.
-For mocking object properties or methods, use `xJet.spyOn()` instead.
+To replace one property of an object, such as `config.apiUrl`, use [`xJet.spyOn`](spy) instead.
+
+### What a binding mock reaches
+
+`xJet.mock(binding)` swaps the binding that importers see. It does not rewrite the function's definition, so a call
+from inside the module that defines it still reaches the original. Use it to isolate a unit from collaborators in
+other modules.
+
+Packages loaded from `node_modules` at run time, through [`build.external`](../configuration/file#build-options) or
+`packages: 'external'`, often define their exports as getters. xJet copies such a package's exports into a plain
+object the first time the spec requires it, so its bindings can be mocked as well, and the code under test sees the mock.
+
+## Mocking a module by id
+
+`xJet.mock('id', factory)` replaces a module for the whole spec. The id is the module specifier exactly as the spec
+writes it, such as `'./config'`, `'fs'`, or `'node:path'`. The factory receives the real module and returns the replacement.
+
+```ts
+import { readFileSync } from 'fs';
+import { loadConfig } from './config';
+
+xJet.mock('fs', actual => ({
+    ...actual,
+    readFileSync: xJet.fn(() => '{"port":8080}')
+}));
+
+test('reads the config file', () => {
+    expect(loadConfig().port).toBe(8080);
+    expect(readFileSync).toHaveBeenCalled();
+});
+```
+
+| Behavior | Details |
+| --- | --- |
+| Scope | The id resolves from the spec's folder, and every import that resolves to the same module, from the spec or from the code under test, reads the replacement. |
+| Module kinds | Works for bundled source files, external packages, and Node.js built-ins. |
+| Timing | xJet finds `xJet.mock('id', ...)` calls when it builds the spec, so the id must be a string literal. A spec that mocks modules is bundled on its own. |
+| Factory | Runs once, lazily, the first time an export is read, so it may use variables declared above it. |
+| Missing exports | Exports the factory leaves out read as `undefined`; spread `actual` to keep them. |
+| Real module | Still loads, since its export names shape the replacement. |
+
+::: tip 🧪 Binding or module?
+Mock a binding when one test needs a different result and the next test needs the real thing; it is restored with
+`mockRestore()`. Mock a module by id when every test in the spec should see the replacement, such as a fake
+filesystem or a clock.
 :::
 
-## Mocking Global/Static Methods
+## API
 
-You can use `xJet.mock()` to mock any function on the `globalThis` scope or within objects.
+The mock that `xJet.mock(binding)` returns has the full [mock function API](fn#api): `mock.calls`,
+`mockReturnValue`, `mockImplementation`, `mockRestore`, and the rest.
 
-## API Overview
+## See also
 
-The returned mock exposes all `MockState` methods and properties, providing extensive control and insight:
-
-| Method / Property            | Description                                                                           |
-|------------------------------|---------------------------------------------------------------------------------------|
-| `mockReturnValue(value)`     | Always returns `value` when called.                                                   |
-| `mockReturnValueOnce(value)` | Returns `value` for the next call, then goes back to the default/mock implementation. |
-| `mockImplementation(fn)`     | Sets or replaces the implementation function/logic.                                   |
-| `mockImplementationOnce(fn)` | Sets an implementation only valid for the next call.                                  |
-| `mockResolvedValue(value)`   | Returns a resolved Promise with `value` (async).                                      |
-| `mockRejectedValue(error)`   | Returns a rejected Promise with value/error (async).                                  |
-| `mockRestore()`              | Restores the original function/constructor.                                           |
-| `mockReset()`                | Completely resets mock state and history.                                             |
-| `mockClear()`                | Clears all collected call data only, keeping the implementation.                      |
-| `getMockImplementation()`    | Gets the current implementation.                                                      |
-| `original(...args)`          | Directly call the original unmocked function/constructor.                             |
-| `mock.calls`                 | Array of all calls (`[[args1], [args2], ...]`).                                       |
-| `mock.results`               | Array of call results: `{ type: "return", value: "throw" }`.                          |
-| `mock.instances`             | Constructed instances if used as a constructor.                                       |
-| `mock.contexts`              | Value of `this` for each call.                                                        |
-| `getMockName()`              | Returns name of the mock (for compatibility/testing utilities).                       |
-
-## Features
-
-- **Non-invasive:** You can always recover the original implementation.
-- **Flexible:** Works with both plain functions and constructors.
-- **Fine control:** Use `.mockImplementationOnce()` or `.mockReturnValueOnce()` for per-call overrides.
-- **Tracking:** Access full call/instance history for assertions in your tests.
-
-## Best Practices
-
-- Always call `.mockRestore()` at the end of your test to clean up!
-- If mocking fails (e.g., non-global or already replaced), check that the target is referenced correctly.
-
-## See Also
-
-- [xJet.fn](./fn.md)
-- [xJet.spy](./spy.md)
+- [Function](fn)
+- [Spy](spy)
+- [Stubs](stubs)
+- [Mock matchers](../xjet-expect/mock)

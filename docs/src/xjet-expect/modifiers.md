@@ -1,7 +1,12 @@
 # Modifiers
 
-Modifiers enhance your test assertions by adapting matcher behavior for different scenarios. T
-hey connect your `expect()` statement to the actual matcher, allowing for more flexible and powerful tests in your xJet test suites.
+Modifiers enhance your test assertions by adapting matcher behavior for different scenarios. They
+connect your `expect()` statement to the actual matcher, allowing for more flexible and powerful tests in your xJet test suites.
+
+::: tip 📦 xJet-expect
+These matchers come from [`@remotex-labs/xjet-expect`](https://remotex-labs.github.io/xJet-expect/), which xJet installs and
+exposes as the global `expect`. Its documentation has the complete matcher reference.
+:::
 
 ## not
 
@@ -126,3 +131,10 @@ test('demonstrates advanced modifier usage', async () => {
 });
 
 ```
+
+## See also
+
+- [Equality matchers](equality)
+- [Number matchers](number)
+- [String matchers](string)
+- [xJet-expect documentation](https://remotex-labs.github.io/xJet-expect/)

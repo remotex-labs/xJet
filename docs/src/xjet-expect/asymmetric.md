@@ -3,6 +3,11 @@
 Asymmetric matchers provide flexible ways to verify that values meet certain conditions without requiring exact equality.
 They're especially useful when only certain aspects of an object need validation or when dealing with dynamic data.
 
+::: tip 📦 xJet-expect
+These matchers come from [`@remotex-labs/xjet-expect`](https://remotex-labs.github.io/xJet-expect/), which xJet installs and
+exposes as the global `expect`. Its documentation has the complete matcher reference.
+:::
+
 ## Basic Usage
 
 Asymmetric matchers can be used in any xJet assertion that compares values:
@@ -227,3 +232,10 @@ test('using negated matchers', () => {
 });
 
 ```
+
+## See also
+
+- [Equality matchers](equality)
+- [Number matchers](number)
+- [String matchers](string)
+- [xJet-expect documentation](https://remotex-labs.github.io/xJet-expect/)

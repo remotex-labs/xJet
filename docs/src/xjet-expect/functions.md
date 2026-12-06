@@ -2,6 +2,11 @@
 
 Function matchers allow you to test function behavior, particularly for error handling and exceptions.
 
+::: tip 📦 xJet-expect
+These matchers come from [`@remotex-labs/xjet-expect`](https://remotex-labs.github.io/xJet-expect/), which xJet installs and
+exposes as the global `expect`. Its documentation has the complete matcher reference.
+:::
+
 ## toThrow
 
 Checks if a function throws an error when executed. This matcher can verify that exceptions are properly thrown and that they match expected criteria.
@@ -209,3 +214,10 @@ test('processPayment forwards underlying errors', () => {
   expect(() => processPayment(100)).toThrow('Payment failed: Insufficient funds')
 })
 ```
+
+## See also
+
+- [Equality matchers](equality)
+- [Number matchers](number)
+- [String matchers](string)
+- [xJet-expect documentation](https://remotex-labs.github.io/xJet-expect/)

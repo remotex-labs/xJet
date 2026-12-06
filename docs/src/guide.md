@@ -2,96 +2,147 @@
 outline: deep
 ---
 
-# Guide
+# Getting Started
 
-**xJet** is a modern, extensible test and mocking toolkit designed for JavaScript and TypeScript ecosystems.
-It combines test definitions, matchers, mocks, spies, logging utilities, and more, aiming to offer a streamlined, expressive,
-and highly productive developer experience for creating robust automated tests.
+xJet is a test runner for TypeScript and JavaScript with a Jest-like API.
+Each spec file is bundled with esbuild and runs in its own worker thread, so suites are isolated and run in parallel,
+and every stack trace, log, and coverage line points back to your TypeScript source.
 
-## Key Features
+## Install
 
-- **Flexible Test Definitions:**  
-  Define tests using familiar patterns (`test`, `it`, `describe`, etc.), with support for lifecycle hooks (`beforeEach`, `afterEach`, etc.) and data-driven testing.
+::: code-group
 
-- **Advanced Mocking:**  
-  Easily mock functions, constructors, and methods, including global and object-bound members, with features like `mockImplementation`,
-- call history tracking, return value injection, and restoration of original implementations.
-
-- **Powerful Spies:**  
-  Observe and assert upon function calls without altering their implementation.
-
-- **Comprehensive Matchers:**  
-  Rich set of matchers for all common data types, including objects, numbers, strings, and functions, designed for precise assertions and clear error messages.
-
-- **Integrated Logging:**  
-  Unified logging methods (`log`, `info`, `warn`, `error`, `debug`) routed to the test runner, enhancing test traceability and debugging.
-
-- **Automated Mock Management:**  
-  Easily clear, reset, or restore all mocks globally, ensuring stateful tests remain isolated and repeatable.
-
-- **TypeScript-Friendly:**  
-  All APIs are fully typed for maximum safety, autocomplete, and great IDE support.
-
-- **Runner Integration:**  
-  Outputs and logs are friendly for CI pipelines, terminals, and IDEs — helping you see what’s happening in tests at a glance.
-
-## Typical Usage Example
-
-```ts
-describe('User model', () => {
-    beforeEach(() => {
-        xJet.resetAllMocks();
-    });
-    
-    test('creates a user with default status', () => {
-        const user = new User('Alice');
-        expect(user.status).toBe('active');
-    });
-    
-    test('logs errors on invalid input', () => {
-        const logSpy = xJet.spyOn(console, 'error');
-        new User(null);
-        expect(logSpy).toHaveBeenCalled();
-    });
-    
-    test('can be mocked', () => {
-        const constructorMock = xJet.mock(User);
-        constructorMock.mockImplementation((name) => ({ name: `Mocked ${ name }` }));
-        const user = new User('Bob');
-        expect(user.name).toBe('Mocked Bob');
-        constructorMock.mockRestore();
-    });
-});
-
+```bash [npm]
+npm install -D @remotex-labs/xjet
 ```
 
-## Core Modules
+```bash [pnpm]
+pnpm add -D @remotex-labs/xjet
+```
 
-- **Test Definition & Lifecycle:**  
-  `describe`, `test`, `it`, `beforeAll`, `afterAll`, `beforeEach`, `afterEach`
+```bash [yarn]
+yarn add -D @remotex-labs/xjet
+```
 
-- **Mocking & Spying:**  
-  `xJet.mock`, `xJet.fn`, `xJet.spyOn`
+:::
 
-- **Matchers:**  
-  `expect(...).toBe(...)`, `.toEqual(...)`, `.toHaveBeenCalled()`, and more
+xJet requires Node.js 22 or later.
 
-- **Logging:**  
-  `xJet.log`, `xJet.info`, `xJet.warn`, `xJet.error`, `xJet.debug`
+## Write a spec
 
-- **Global Utilities:**  
-  Utilities for managing test and mock state, configuration, and reporting
+Any file that ends in `.spec.ts` or `.test.ts` is a spec. The test API is global, so a spec needs no imports.
 
-## Getting Started
+```ts
+// src/math.spec.ts
+import { add } from './math';
 
-- Add `@remotex-labs/xjet` as a dependency to your project
-- Initialize your test files with `xJet` globals available
-- Use the provided APIs for defining, structuring, and verifying your tests with optimal productivity and clarity
+describe('add', () => {
+    test('adds two numbers', () => {
+        expect(add(1, 2)).toBe(3);
+    });
 
-Run:
+    test.each([
+        [ 1, 1, 2 ],
+        [ 2, 3, 5 ]
+    ])('%d + %d = %d', (a, b, sum) => {
+        expect(add(a, b)).toBe(sum);
+    });
+});
+```
 
-![Run](/images/run.png)
+For the global types, add the package to the `types` of your `tsconfig.json`:
 
-![Run](/images/run1.png)
+```json
+{
+    "compilerOptions": {
+        "types": [ "@remotex-labs/xjet" ]
+    }
+}
+```
 
-![Run](/images/run2.png)
+## Run it
+
+```bash
+npx xjet                 # every spec in the project
+npx xjet src/parser      # the specs in one folder
+npx xjet -f "add"        # only tests whose full name matches a regex
+npx xjet --coverage      # with a coverage report
+npx xjet --watch         # rerun specs when their files change
+```
+
+On a terminal, xJet shows a live area with a spinner for each running suite, the test it is on, and a progress bar.
+Each suite prints a `PASS` or `FAIL` block when it finishes, with its logs and failures, and the run ends with a summary of suites, tests, and time.
+In CI or when the output is not a TTY, the same information is printed as plain lines without colors.
+
+The process exits with `0` when every suite passed, `1` when a test, a suite, or a coverage threshold failed, or no spec was found,
+and `2` when the run could not start, such as for an unknown flag or a broken config file.
+
+## How a run works
+
+| Step | What happens |
+| --- | --- |
+| Discovery | Files matching [`files`](configuration/file#options) and not matching `exclude` become suites; positional paths narrow the set. |
+| Build | Each spec is bundled with esbuild into `node_modules/.cache/xjet` as CommonJS with an external source map. A bundle is reused until one of its inputs changes. |
+| Run | Up to [`parallel`](configuration/cli#options) suites run at once, each in a fresh worker thread with the real `process`, `console`, and `AbortController`. |
+| Report | Results, logs, and errors stream back to the [reporter](configuration/output); stack traces are mapped to the original sources. |
+| Coverage | When [coverage](configuration/coverage) is on, V8 block coverage from every worker is mapped to sources and merged. |
+
+A spec that fails to compile is reported as a failed suite on its own, and the other suites still run.
+
+## Errors
+
+A test fails when its body throws, its promise rejects, an assertion fails, or it runs past its timeout.
+An uncaught exception or unhandled rejection while a test is running also fails that test.
+The same error outside a test, for example from work a finished test left running, fails the suite.
+
+Each failure shows the error, a code frame of the first frame in your code, and the stack mapped to TypeScript.
+Frames from xJet, Node.js, and `node_modules` are hidden unless you pass [`--verbose`](configuration/cli#options).
+
+## The API at a glance
+
+| Area | Globals |
+| --- | --- |
+| [Tests](tests/test) | `test`, `it`, `.skip`, `.only`, `.todo`, `.failing`, `.each`, `fail()` |
+| [Groups](tests/describe) | `describe`, `.skip`, `.only`, `.each` |
+| [Hooks](tests/hooks) | `beforeAll`, `afterAll`, `beforeEach`, `afterEach` |
+| [Matchers](xjet-expect/equality) | `expect`, from [xJet-expect](https://remotex-labs.github.io/xJet-expect/) |
+| [Mocks](mocks/fn) | `xJet.fn`, `xJet.mock`, `xJet.spyOn`, `xJet.clearAllMocks`, `xJet.resetAllMocks`, `xJet.restoreAllMocks` |
+| [Stubs](mocks/stubs) | `xJet.stubGlobal`, `xJet.stubEnv`, `xJet.unstubAll` |
+| [Timers](mocks/timer) | `xJet.useFakeTimers`, `xJet.advanceTimersByTime`, `xJet.runAllTimers`, `xJet.waitFor`, and more |
+| [Logs](log) | `xJet.log`, `xJet.info`, `xJet.warn`, `xJet.error`, `xJet.debug` |
+
+## A fuller example
+
+```ts
+import type { MockOfType } from '@remotex-labs/xjet';
+import { readFileSync } from 'fs';
+import { loadUser } from './user';
+
+xJet.mock('fs', actual => ({ ...actual, readFileSync: xJet.fn(() => '{"name":"Alice"}') }));
+
+describe('loadUser', () => {
+    afterEach(() => {
+        xJet.restoreAllMocks();
+    });
+
+    test('reads the user file', () => {
+        expect(loadUser('alice').name).toBe('Alice');
+        expect(readFileSync).toHaveBeenCalledWith('users/alice.json', 'utf8');
+    });
+
+    test('logs a warning for a missing name', () => {
+        const warn = xJet.spyOn(console, 'warn');
+        (readFileSync as MockOfType<typeof readFileSync>).mockReturnValueOnce('{}');
+        loadUser('nobody');
+        expect(warn).toHaveBeenCalled();
+    });
+});
+```
+
+## See also
+
+- [Release Notes](release)
+- [CLI Options](configuration/cli)
+- [Configuration File](configuration/file)
+- [Mock](mocks/mock)
+- [xJet-expect](https://remotex-labs.github.io/xJet-expect/)

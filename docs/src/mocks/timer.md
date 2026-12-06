@@ -1,85 +1,121 @@
-# Timer Manipulation in xJet
+# Timer
 
-The timer system in xJet provides powerful capabilities for controlling time in your tests. This allows you to write deterministic tests for time-dependent code without waiting for actual time to pass.
-
-## Overview
-
-When testing asynchronous code that relies on timers, waiting for actual timeouts can make tests slow and brittle.
-xJet's timer system lets you replace JavaScript's native timer functions (`setTimeout`, `setInterval`, etc.) with controlled,
-synchronous alternatives that you can manipulate programmatically.
-
-## Key Features
-
-- **Fake Timers**: Replace native timer functions with controlled versions
-- **Manual Time Advancement**: Move time forward without waiting
-- **Timer Execution Control**: Run specific sets of timers as needed
-- **Timeout Handling**: Wrap async operations with timeouts for resilience
-
-## Timer API
-
-### Basic Timer Functions
-
-| Function                  | Description                                                  |
-|---------------------------|--------------------------------------------------------------|
-| `useFakeTimers()`         | Replaces native timers with controlled versions              |
-| `useRealTimers()`         | Restores the original timer implementations                  |
-| `advanceTimersByTime(ms)` | Advances simulated time by a specific amount of milliseconds |
-| `runAllTimers()`          | Executes all pending timers until none remain                |
-| `runOnlyPendingTimers()`  | Runs only timers that were pending when function was called  |
-
-## Usage Examples
-
-### Controlling Time in Tests
+Fake timers replace `setTimeout`, `setInterval`, `clearTimeout`, `clearInterval`, and `Date.now` with a virtual clock
+that only moves when the test moves it. Time-dependent code then runs instantly and deterministically.
 
 ```ts
-// Setup fake timers in your test 
-beforeEach(() => { 
-    xJet.useFakeTimers(); 
+beforeEach(() => {
+    xJet.useFakeTimers();
 });
 
-// Clean up after your test 
-afterEach(() => { 
-    xJet.useRealTimers(); 
+afterEach(() => {
+    xJet.useRealTimers();
 });
 
-test('calls callback after one second', () => { 
+test('calls back after one second', () => {
     const callback = xJet.fn();
     setTimeout(callback, 1000);
-    
-    // Callback has not been called yet 
+
     expect(callback).not.toHaveBeenCalled();
-    
-    // Advance time by 1000ms 
     xJet.advanceTimersByTime(1000);
-    
-    // Now the callback should have been called 
-    expect(callback).toHaveBeenCalledTimes(1); 
+    expect(callback).toHaveBeenCalledTimes(1);
 });
 ```
 
-### Testing Repeating Intervals
+Test and hook timeouts always run on the real timers, so fake timers can neither stop nor stretch them.
+
+## API
+
+| Function | Description |
+| --- | --- |
+| `xJet.useFakeTimers()` | Install the virtual clock, starting at the current time. `Date.now()` returns the virtual time. |
+| `xJet.useRealTimers()` | Put the real timers back and drop every pending fake timer. |
+| `xJet.clearAllTimers()` | Drop every pending fake timer without running it. |
+| `xJet.advanceTimersByTime(ms)` | Move the clock forward and run every timer that falls due, including timers those callbacks schedule within the window. |
+| `xJet.runAllTimers()` | Run timers until none is left. Throws after 100,000 timers, which signals an endless interval. |
+| `xJet.runOnlyPendingTimers()` | Run only the timers pending at the time of the call; timers they schedule wait. |
+| `xJet.advanceTimersByTimeAsync(ms)` | Like `advanceTimersByTime`, but lets promises settle between timers. |
+| `xJet.runAllTimersAsync()` | Like `runAllTimers`, but lets promises settle between timers. |
+| `xJet.runOnlyPendingTimersAsync()` | Like `runOnlyPendingTimers`, but lets promises settle between timers. |
+| `xJet.flushPromises()` | Wait until every queued promise callback has run. |
+| `xJet.waitFor(check, options?)` | Retry `check` until it passes, then return its value. |
+
+Timers due at the same time run in the order they were scheduled. An interval is rescheduled before its callback runs,
+so the callback may clear it.
+
+## Intervals
 
 ```ts
-test('setInterval calls function multiple times', () => { 
-    const callback = xJet.fn();
-    setInterval(callback, 100);
-    
-    // Advance time by 500ms 
+test('ticks five times', () => {
+    xJet.useFakeTimers();
+    const tick = xJet.fn();
+    setInterval(tick, 100);
+
     xJet.advanceTimersByTime(500);
-    
-    // Callback should have been called 5 times 
-    expect(callback).toHaveBeenCalledTimes(5); 
+    expect(tick).toHaveBeenCalledTimes(5);
 });
 ```
 
-### Running All Pending Timers
+## Pending timers only
 
 ```ts
-test('all pending timers run in sequence', () => { 
-    const log = [];
-    setTimeout(() => log.push('first'), 100); 
-    setTimeout(() => log.push('second'), 200);
-    xJet.runAllTimers();
-    expect(log).toEqual(['first', 'second']); 
+test('runs one round of retries', () => {
+    xJet.useFakeTimers();
+    const log: Array<string> = [];
+    setTimeout(() => {
+        log.push('first');
+        setTimeout(() => log.push('retry'), 100);
+    }, 100);
+
+    xJet.runOnlyPendingTimers();
+    expect(log).toEqual([ 'first' ]);
+
+    xJet.runOnlyPendingTimers();
+    expect(log).toEqual([ 'first', 'retry' ]);
 });
 ```
+
+## Async helpers
+
+When a timer callback starts async work whose own timers must also run, use the async variants. They wait for
+pending promises between timers.
+
+```ts
+test('polls until ready', async () => {
+    xJet.useFakeTimers();
+    const poll = startPolling(); // awaits fetch(), then schedules the next poll with setTimeout
+
+    await xJet.advanceTimersByTimeAsync(3000);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    poll.stop();
+});
+```
+
+`xJet.flushPromises()` waits for the real `setImmediate`, so every promise callback queued so far runs, even while fake
+timers are installed.
+
+```ts
+test('updates after the promise settles', async () => {
+    store.load();            // kicks off a promise chain
+    await xJet.flushPromises();
+    expect(store.ready).toBe(true);
+});
+```
+
+`xJet.waitFor(check, { timeout, interval })` calls `check` until it stops throwing and returns anything but `false` or `null`, and
+returns that value. It retries every `interval` milliseconds (20 by default) for up to `timeout` milliseconds
+(1000 by default), then throws the last error of the check, or a timeout error. The retries use the real timers.
+
+```ts
+test('the server comes up', async () => {
+    server.start();
+    const port = await xJet.waitFor(() => server.port, { timeout: 2000 });
+    expect(port).toBeGreaterThan(0);
+});
+```
+
+## See also
+
+- [Function](fn)
+- [Stubs](stubs)
+- [Tests: timeouts](../tests/test#timeouts)

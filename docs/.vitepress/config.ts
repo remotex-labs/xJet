@@ -11,7 +11,7 @@ import { defineVersionedConfig } from '@viteplus/versions';
 export default defineVersionedConfig({
     title: 'xJet',
     base: '/xJet/',
-    description: 'A versatile JavaScript and TypeScript toolchain build system',
+    description: 'A fast TypeScript test runner with workers, coverage, and mocks',
     head: [
         [ 'link', { rel: 'icon', type: 'image/png', href: '/xJet/logo.png' }],
         [ 'meta', { name: 'theme-color', content: '#ff7e17' }],
@@ -22,7 +22,7 @@ export default defineVersionedConfig({
         ]
     ],
     versionsConfig: {
-        current: 'v1.2.x',
+        current: 'v2.0.x',
         versionSwitcher: false
     },
     themeConfig: {
@@ -40,6 +40,106 @@ export default defineVersionedConfig({
 
         sidebar: {
             root: [
+                { text: 'Getting Started', link: '/guide' },
+                { text: 'Release Notes', link: '/release' },
+                { text: 'Log', link: '/log' },
+                {
+                    text: 'Configuration',
+                    collapsed: false,
+                    items: [
+                        { text: 'CLI Options', link: '/configuration/cli' },
+                        { text: 'Configuration File', link: '/configuration/file' },
+                        { text: 'Reporters', link: '/configuration/output' },
+                        { text: 'Coverage', link: '/configuration/coverage' }
+                    ]
+                },
+                {
+                    text: 'Test files',
+                    collapsed: false,
+                    items: [
+                        { text: 'Tests', link: '/tests/test' },
+                        { text: 'Describe', link: '/tests/describe' },
+                        { text: 'Hooks', link: '/tests/hooks' },
+                        { text: 'Each', link: '/tests/each' }
+                    ]
+                },
+                {
+                    text: 'Mocks',
+                    collapsed: false,
+                    items: [
+                        { text: 'Function', link: '/mocks/fn' },
+                        { text: 'Mock', link: '/mocks/mock' },
+                        { text: 'Spy', link: '/mocks/spy' },
+                        { text: 'Stubs', link: '/mocks/stubs' },
+                        { text: 'Timer', link: '/mocks/timer' }
+                    ]
+                },
+                {
+                    text: 'Matchers',
+                    collapsed: false,
+                    items: [
+                        { text: 'Equality', link: '/xjet-expect/equality' },
+                        { text: 'Number', link: '/xjet-expect/number' },
+                        { text: 'String', link: '/xjet-expect/string' },
+                        { text: 'Object', link: '/xjet-expect/object' },
+                        { text: 'Functions', link: '/xjet-expect/functions' },
+                        { text: 'Mock', link: '/xjet-expect/mock' },
+                        { text: 'Asymmetric', link: '/xjet-expect/asymmetric' },
+                        { text: 'Modifiers', link: '/xjet-expect/modifiers' }
+                    ]
+                }
+            ],
+            'v1.5.x': [
+                { text: 'Getting Started', link: '/guide' },
+                { text: 'Release Notes', link: '/release' },
+                { text: 'Log', link: '/log' },
+                {
+                    text: 'Configuration',
+                    collapsed: false,
+                    items: [
+                        { text: 'CLI Options', link: '/configuration/cli' },
+                        { text: 'Configuration File', link: '/configuration/file' }
+                    ]
+                },
+                {
+                    text: 'Test files',
+                    collapsed: false,
+                    items: [
+                        { text: 'Each', link: '/tests/each' },
+                        { text: 'Tests', link: '/tests/test' },
+                        { text: 'Hooks', link: '/tests/hooks' },
+                        { text: 'Describe', link: '/tests/describe' }
+                    ]
+                },
+                {
+                    text: 'Mocks',
+                    collapsed: false,
+                    items: [
+                        { text: 'Spy', link: '/mocks/spy' },
+                        { text: 'Mock', link: '/mocks/mock' },
+                        { text: 'Timer', link: '/mocks/timer' },
+                        { text: 'Function', link: '/mocks/fn' }
+                    ]
+                },
+                {
+                    text: 'Advanced',
+                    collapsed: false,
+                    items: [{ text: 'External Runners', link: '/configuration/external-runners' }]
+                },
+                {
+                    text: 'Matchers',
+                    collapsed: false,
+                    items: [
+                        { text: 'Mock', link: '/xjet-expect/mock' },
+                        { text: 'Number', link: '/xjet-expect/number' },
+                        { text: 'Object', link: '/xjet-expect/object' },
+                        { text: 'String', link: '/xjet-expect/string' },
+                        { text: 'Equality', link: '/xjet-expect/equality' },
+                        { text: 'Functions', link: '/xjet-expect/functions' }
+                    ]
+                }
+            ],
+            'v1.1.x': [
                 { text: 'Log', link: '/log' },
                 {
                     text: 'Configuration',

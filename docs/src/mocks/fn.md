@@ -1,192 +1,138 @@
-# Fn
+# Function
 
-The `xJet.fn()` utilities let you create highly configurable mocks for functions, constructors, or methods.
-These mocks let you track calls, control behavior, and replace implementation logic for powerful and isolated testing scenarios.
-
-## Overview
-
-- Quickly mock standalone functions, methods, or class constructors.
-- Capture call arguments, return values, invocation order, and more.
-- Swap between original and mocked behavior with `.mockRestore()`.
-- Support for both function-like and constructor-like mocks.
-
-::: warning
-Mock functions created with `xJet.fn()` are not automatically tracked by the global mock management utilities: `xJet.restoreAllMocks()`, `xJet.resetAllMocks()`, and `xJet.clearAllMocks()`.
-
-Additionally, when using `xJet.fn()` with object methods, it only creates a wrapped version of the method that can be mocked independently. It doesn't override the original method on the object. For example:
+`xJet.fn()` creates a standalone mock function. It records every call and can return values, resolve or reject
+promises, or run a replacement implementation. Every [mock matcher](../xjet-expect/mock) accepts it.
 
 ```ts
-class Example {
-    method() {
-        console.log('original');
-    }
+test('calls the callback with the result', () => {
+    const callback = xJet.fn();
+    compute(2, callback);
+
+    expect(callback).toHaveBeenCalledWith(4);
+});
+```
+
+```ts
+xJet.fn(implementation?, restore?)
+```
+
+| Argument | Description |
+| --- | --- |
+| `implementation` | The function the mock runs when nothing else is queued. Without it, the mock returns `undefined`. |
+| `restore` | Called by `mockRestore()`. When it returns a function, that function becomes the new implementation. |
+
+`xJet.fn` creates a new function and leaves the original alone. To replace a function that other code already
+calls, use [`xJet.mock`](mock) or [`xJet.spyOn`](spy).
+
+## Controlling the result
+
+```ts
+test('queues results', async () => {
+    const fetchUser = xJet.fn(async (id: number) => ({ id, name: 'real' }));
+
+    fetchUser.mockResolvedValueOnce({ name: 'first' });   // deep-partial values are accepted
+    fetchUser.mockRejectedValueOnce(new Error('offline'));
+
+    await expect(fetchUser(1)).resolves.toEqual({ name: 'first' });
+    await expect(fetchUser(1)).rejects.toThrow('offline');
+    await expect(fetchUser(1)).resolves.toEqual({ id: 1, name: 'real' });
+});
+```
+
+One-time values (`...Once`) are used first, in the order they were queued, then the default set with
+`mockImplementation`, `mockReturnValue`, `mockResolvedValue`, or `mockRejectedValue`, then the original implementation.
+
+## Mocking a constructor
+
+A mock can be called with `new`. The implementation's return value becomes the instance, and each instance is
+recorded in `mock.instances`.
+
+```ts
+class User {
+    constructor(public name: string) {}
 }
 
-const instance = new Example();
-const mockMethod = xJet.fn(instance.method);
+test('constructs a mocked user', () => {
+    const UserMock = xJet.fn((name: string) => ({ name: `Mocked ${ name }` }));
+    const user = new UserMock('Alice');
 
-// Calling the mock wrapper
-mockMethod(); // Prints: original
-
-// Mocking the implementation
-mockMethod.mockImplementation(() => {
-    console.log('mocked');
-});
-
-mockMethod(); // Prints: mocked
-instance.method(); // Still prints: original
-```
-
-To fully replace an object's method, consider using `xJet.spyOn()` or `xJet.mock()` with mock Implementation instead.
-:::
-
-## Basic Function Mock
-
-```ts
-test('some test', () => {
-    const double = (x: number) => x * 2;
-    const mockDouble = xJet.fn(double);
-    mockDouble.mockReturnValueOnce(7);
-
-    expect(mockDouble(10)).toBe(7);
-    expect(mockDouble(10)).toBe(20);
+    expect(user.name).toBe('Mocked Alice');
+    expect(UserMock.mock.instances).toHaveLength(1);
 });
 ```
 
-## Mocking a Class Constructor
+## Restoring
+
+`mockRestore()` clears the recorded calls and puts the original implementation back. When a custom `restore` function
+was given, it runs, and if it returns a function, that function becomes the implementation instead.
 
 ```ts
-test('some test', () => {
-    class User {
-        name: string;
-        
-        constructor(name: string) {
-            this.name = name;
-        }
+const double = xJet.fn((x: number) => x * 2, () => (x: number) => x * 4);
 
-        sayHello() {
-            return `Hi, ${ this.name }`;
-        }
-    }
+double.mockImplementation(x => x * 3);
+double(5);              // 15
+double.mockRestore();
+double(5);              // 20, from the function that restore returned
+```
 
-    const userMock = xJet.fn<User, [ string ], User>();
-    userMock.mockImplementation((name: string) => ({ name, sayHello: () => `Mocked ${ name }` }));
-    
-    
-    const mockInstance = new userMock('Alice');
-    expect(mockInstance.sayHello()).toBe('Mocked Alice');
+## API
+
+| Method or property | Description |
+| --- | --- |
+| `mock.calls` | The arguments of every call. |
+| `mock.lastCall` | The arguments of the most recent call, or `undefined`. |
+| `mock.results` | `{ type: 'return' \| 'throw', value }` for every call. |
+| `mock.contexts` | The `this` value of every call. |
+| `mock.instances` | The instances created with `new`. |
+| `mock.invocationCallOrder` | A global sequence number per call, to compare the call order of different mocks. |
+| `original` | The original implementation. |
+| `_isMockFunction` | Always `true`; lets tools detect a mock. |
+| `getMockName()` / `mockName(name)` | Read or set the name shown in matcher messages. |
+| `mockClear()` | Clear the recorded calls; keep the implementation. |
+| `mockReset()` | Clear the calls and remove every implementation, so the mock returns `undefined`, as in Jest. |
+| `mockRestore()` | Reset, then put the original implementation back. |
+| `getMockImplementation()` | The current default implementation, or `undefined`. |
+| `getNextImplementation()` | The implementation the next call will use. |
+| `mockImplementation(fn)` / `mockImplementationOnce(fn)` | Replace the implementation, always or for the next call. |
+| `mockReturnValue(value)` / `mockReturnValueOnce(value)` | Return a value. |
+| `mockResolvedValue(value)` / `mockResolvedValueOnce(value)` | Return a resolved promise. |
+| `mockRejectedValue(reason)` / `mockRejectedValueOnce(reason)` | Return a rejected promise; the reason may be any value. |
+
+## Typing mocks
+
+Three helper types are exported from `@remotex-labs/xjet`.
+
+| Type | Use |
+| --- | --- |
+| `MockOfType<typeof fn>` | The type of `xJet.fn(fn)` or `xJet.mock(fn)`, to declare a mock variable without casts. |
+| `SpyOfType<T, K>` | The type of `xJet.spyOn(target, key)`. |
+| `DeepPartialType<T>` | The partial shape that `mockReturnValue` and `mockResolvedValue` accept. |
+
+```ts
+import type { MockOfType } from '@remotex-labs/xjet';
+import { readFile } from 'fs/promises';
+
+let read: MockOfType<typeof readFile>;
+
+beforeEach(() => {
+    read = xJet.mock(readFile);
+    read.mockResolvedValue('text');
 });
 ```
 
-## Restore Behavior
+## Cleaning up every mock
 
-The `xJet.fn()` utilities provide powerful restoration capabilities that allow you to
-switch between mocked and original implementations during testing.
+Every mock created with `xJet.fn`, `xJet.mock`, or `xJet.spyOn` is tracked, so one call cleans them all.
 
-```ts
-test('restore example', () => {
-    const double = (x: number) => x * 2;
-    const mockDouble = xJet.fn(double);
-    
-    // Override with mock implementation
-    mockDouble.mockImplementation(x => x + 10);
-    expect(mockDouble(5)).toBe(15);
-    
-    // Restore to original implementation
-    mockDouble.mockRestore();
-    expect(mockDouble(5)).toBe(10);
-});
-```
+| Function | Effect | Option that runs it before each test |
+| --- | --- | --- |
+| `xJet.clearAllMocks()` | `mockClear()` on every mock. | `clearMocks` / `--clearMocks` |
+| `xJet.resetAllMocks()` | `mockReset()` on every mock. | `resetMocks` / `--resetMocks` |
+| `xJet.restoreAllMocks()` | `mockRestore()` on every mock, then [`xJet.unstubAll()`](stubs). | `restoreMocks` / `--restoreMocks` |
 
-### Custom Restore Functions
+## See also
 
-You can provide a custom restore function that follows one of two patterns:
-
-#### 1. Restore with Side Effects (No Function Returns)
-
-If your custom restore function doesn't return a function,
-the mock will revert to its original implementation:
-
-```ts
-const mockWithSideEffects = xJet.fn(
-    (x) => x * 2, // original implementation
-    () => { // custom restore function with side effects only
-        console.log('Custom restore called!');
-        // No return value, so mock will revert to original implementation
-    }
-);
-
-mockWithSideEffects.mockImplementation((x) => x * 3);
-mockWithSideEffects(5); // Returns: 15
-
-mockWithSideEffects.mockRestore(); 
-// Prints: "Custom restore called!"
-// Since restore() didn't return a function, mock reverts to original
-console.log(mockWithSideEffects(5)); // Returns: 10
-```
-
-#### 2. Restore with Implementation (Function Return)
-
-If your custom restore function returns a function,
-that returned function becomes the new implementation:
-
-```ts
-const mockWithNewImpl = xJet.fn(
-    (x) => x * 2, // original implementation 
-    () => { // custom restore function that returns a new implementation
-        console.log('Restoring with new implementation!');
-        return (x): number => x * 4; // New implementation
-    }
-);
-
-mockWithNewImpl.mockImplementation((x) => x * 3);
-mockWithNewImpl(5); // Returns: 15
-
-mockWithNewImpl.mockRestore(); 
-// Prints: "Restoring with new implementation!"
-// Since restore() returned a function, that function becomes the new implementation
-console.log(mockWithNewImpl(5)); // Returns: 20 (using the new x * 4 implementation)
-```
-
-## API Overview
-
-A mock created via `xJet.fn` (or `.mock`) exposes all `MockState` methods and properties for fine-grained control:
-
-| Method / Property            | Description                                                                                |
-|------------------------------|--------------------------------------------------------------------------------------------|
-| `getMockName()`              | Returns the name of the mock (mainly for Jest compatibility).                              |
-| `mock`                       | Read-only state with calls, instances, results, and more.                                  |
-| `original`                   | Returns the original, unmocked function or constructor.                                    |
-| `mockClear()`                | Clears all recorded call data, keeping the mock implementation.                            |
-| `mockReset()`                | Resets the mock completely: clears calls, results, and queued behaviors.                   |
-| `mockRestore()`              | Restores the function/constructor to its original (pre-mocked) implementation.             |
-| `getMockImplementation()`    | Gets the current implementation of the mock, or `undefined` if none is set.                |
-| `getNextImplementation()`    | Gets the next implementation in the queue, or falls back to the default mock/current impl. |
-| `mockImplementation(fn)`     | Sets or replaces the mock's default function/logic.                                        |
-| `mockImplementationOnce(fn)` | Adds a one-time function/implementation for the next call only.                            |
-| `mockReturnValue(val)`       | Always returns the specified value.                                                        |
-| `mockReturnValueOnce(val)`   | Returns value for the next call only, then reverts.                                        |
-| `mockResolvedValue(val)`     | Always returns a resolved `Promise` with value when called.                                |
-| `mockResolvedValueOnce(val)` | Next call returns resolved `Promise`, then reverts.                                        |
-| `mockRejectedValue(val)`     | Always returns a rejected `Promise` with value.                                            |
-| `mockRejectedValueOnce(val)` | Next call returns rejected `Promise`, then reverts.                                        |
-
-## Quick API Table
-
-| Task                           | How to Use                                |
-|--------------------------------|-------------------------------------------|
-| Create a mock function         | `const fn = xJet.fn()` or `xJet.fn(impl)` |
-| Mock a specific implementation | `fn.mockImplementation(() => 5)`          |
-| Mock a value                   | `fn.mockReturnValue('foo')`               |
-| Mock a resolved value          | `fn.mockResolvedValue('ok')`              |
-| Mock a rejected value          | `fn.mockRejectedValue('err')`             |
-| Restore original               | `fn.mockRestore()`                        |
-| Inspect calls                  | `fn.mock.calls`                           |
-| Reset/clear collected state    | `fn.mockReset()` / `fn.mockClear()`       |
-
----
-
-## See Also
-
-- [Mock](/mocks/mock)
-- [Spy API](/mocks/spy)
+- [Mock](mock)
+- [Spy](spy)
+- [Stubs](stubs)
+- [Mock matchers](../xjet-expect/mock)

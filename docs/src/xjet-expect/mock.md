@@ -2,6 +2,11 @@
 
 Mock matchers help you test the behavior of mock functions by verifying they were called with specific arguments, returned expected values, and more.
 
+::: tip 📦 xJet-expect
+These matchers come from [`@remotex-labs/xjet-expect`](https://remotex-labs.github.io/xJet-expect/), which xJet installs and
+exposes as the global `expect`. Its documentation has the complete matcher reference.
+:::
+
 ## toHaveBeenCalled
 
 Verifies that a mock function has been called at least once.
@@ -331,7 +336,7 @@ complexMock()
 
 expect(complexMock).toHaveNthReturnedWith(
   1, 
-  xExpect.objectContaining({ type: 'user' })
+  expect.objectContaining({ type: 'user' })
 ) // Passes
 ```
 
@@ -351,7 +356,7 @@ test('callback is called with correct arguments', () => {
   
   processData({ id: 123, value: 'test' }, mockCallback)
   
-  xExpect(mockCallback).toHaveBeenCalledWith(123, 'test')
+  expect(mockCallback).toHaveBeenCalledWith(123, 'test')
 })
 ```
 
@@ -369,11 +374,11 @@ test('API endpoint is called with correct parameters', async () => {
   await fetchUserData(42, 'full')
   
   // Verify the API was called correctly
-  xExpect(fetch).toHaveBeenCalledWith(
+  expect(fetch).toHaveBeenCalledWith(
     'https://api.example.com/users/42?profile=full',
-    xExpect.objectContaining({
+    expect.objectContaining({
       method: 'GET',
-      headers: xExpect.objectContaining({
+      headers: expect.objectContaining({
         'Content-Type': 'application/json'
       })
     })
@@ -397,10 +402,10 @@ test('operations are performed in the correct sequence', () => {
   
   performOperations()
   
-  xExpect(logger).toHaveBeenNthCalledWith(1, 'Starting')
-  xExpect(logger).toHaveBeenNthCalledWith(2, 'Processing')
-  xExpect(logger).toHaveBeenNthCalledWith(3, 'Completed')
-  xExpect(logger).toHaveBeenCalledTimes(3)
+  expect(logger).toHaveBeenNthCalledWith(1, 'Starting')
+  expect(logger).toHaveBeenNthCalledWith(2, 'Processing')
+  expect(logger).toHaveBeenNthCalledWith(3, 'Completed')
+  expect(logger).toHaveBeenCalledTimes(3)
 })
 ```
 
@@ -424,10 +429,10 @@ test('conditional function calls', () => {
   processValue(-3)
   processValue(0)
   
-  xExpect(mockFn).toHaveBeenCalledWith('Positive: 5')
-  xExpect(mockFn).toHaveBeenCalledWith('Negative: -3')
-  xExpect(mockFn).toHaveBeenCalledWith('Zero')
-  xExpect(mockFn).toHaveBeenCalledTimes(3)
+  expect(mockFn).toHaveBeenCalledWith('Positive: 5')
+  expect(mockFn).toHaveBeenCalledWith('Negative: -3')
+  expect(mockFn).toHaveBeenCalledWith('Zero')
+  expect(mockFn).toHaveBeenCalledTimes(3)
 })
 ```
 
@@ -442,9 +447,9 @@ test('function returns expected values', () => {
   const result1 = transformData({ id: 1 })
   const result2 = transformData({ id: 2 })
   
-  xExpect(transformData).toHaveNthReturnedWith(1, { transformed: true, id: 1 })
-  xExpect(transformData).toHaveLastReturnedWith({ transformed: true, id: 2 })
-  xExpect(transformData).toHaveReturnedTimes(2)
+  expect(transformData).toHaveNthReturnedWith(1, { transformed: true, id: 1 })
+  expect(transformData).toHaveLastReturnedWith({ transformed: true, id: 2 })
+  expect(transformData).toHaveReturnedTimes(2)
 })
 ```
 
@@ -473,17 +478,25 @@ test('event handlers are called correctly', () => {
   
   // Test success path
   processWithEvents({ valid: true, result: 'success' })
-  xExpect(onSuccess).toHaveBeenCalledWith('success')
-  xExpect(onError).not.toHaveBeenCalled()
-  xExpect(onComplete).toHaveBeenCalled()
+  expect(onSuccess).toHaveBeenCalledWith('success')
+  expect(onError).not.toHaveBeenCalled()
+  expect(onComplete).toHaveBeenCalled()
   
   // Reset mocks
   xJet.clearAllMocks()
   
   // Test error path
   processWithEvents({ valid: false })
-  xExpect(onSuccess).not.toHaveBeenCalled()
-  xExpect(onError).toHaveBeenCalledWith(xExpect.any(Error))
-  xExpect(onComplete).toHaveBeenCalled()
+  expect(onSuccess).not.toHaveBeenCalled()
+  expect(onError).toHaveBeenCalledWith(expect.any(Error))
+  expect(onComplete).toHaveBeenCalled()
 })
 ```
+
+## See also
+
+- [Equality matchers](equality)
+- [Number matchers](number)
+- [String matchers](string)
+- [Mock functions](../mocks/fn)
+- [xJet-expect documentation](https://remotex-labs.github.io/xJet-expect/)

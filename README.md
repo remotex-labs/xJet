@@ -8,75 +8,144 @@
 [![Discord](https://img.shields.io/discord/1364348850696884234?logo=Discord&label=Discord)](https://discord.gg/BnEUkXJC)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/remotex-labs/xJet)
 
-A powerful, flexible testing framework for JavaScript and TypeScript applications. Its mission is to help you
-"Run Automated Tests Anywhere, Effortlessly."
+A test runner for TypeScript and JavaScript. Its mission is to help you "Run Automated Tests Anywhere, Effortlessly."
 
-It provides a Jest-like API with `describe`, `it`, `test`, and `expect`, a complete suite of mocking utilities,
-configurable CLI options, and multiple output reporters, all with first-class TypeScript support.
+xJet has a Jest-like API with `describe`, `test`, `it`, hooks, and `expect`. Every spec file is bundled with esbuild and
+runs in its own worker thread, several at a time, and every stack trace, log line, and coverage line points back to your
+TypeScript source.
 
 ## Key Features
 
-- **Familiar API**: a Jest-like interface with `describe`, `it`, `test`, and `expect` functions.
-- **Powerful mocking**: a complete suite of mocking utilities including `fn`, `mock`, and `spyOn`.
-- **CLI options**: configurable through command-line arguments.
-- **Multiple reporters**: support for different output formats including human-readable, JSON, and JUnit XML.
-- **TypeScript support**: first-class TypeScript support with type definitions included.
+- **Familiar API**: `describe`, `test`, `it`, `beforeAll`, `afterEach`, `.each` tables, and `.skip` / `.only` / `.todo` / `.failing`.
+- **Isolated and parallel**: one fresh `worker_threads` worker per spec file, with real Node.js globals.
+- **Mocks that reach**: mock a binding, a whole module by id, a property, a global, or an environment variable.
+- **Built-in coverage**: V8 coverage mapped to TypeScript lines, functions, and branches, with thresholds.
+- **Readable output**: a live terminal view, code frames mapped to TypeScript, and JSON, JUnit, or custom reporters.
+- **Fake timers**: `setTimeout`, `setInterval`, and `Date.now` under your control, plus `waitFor` and `flushPromises`.
 
 ## Installation
 
 ```bash
-npm install @remotex-labs/xjet
+npm install -D @remotex-labs/xjet
 # or
-pnpm add @remotex-labs/xjet
+pnpm add -D @remotex-labs/xjet
 # or
-yarn add @remotex-labs/xjet
+yarn add -D @remotex-labs/xjet
 ```
 
-xJet requires Node.js 20 or later.
+xJet requires Node.js 22 or later.
 
 ## Quick start
 
-Create a test file and start writing tests immediately:
+Any file that ends in `.spec.ts` or `.test.ts` is a spec, and the test API is global:
 
 ```ts
-// example.test.ts
-describe('Calculator', () => {
-    test('should add two numbers correctly', () => {
-        const result = 1 + 2;
-        expect(result).toBe(3);
+// src/math.spec.ts
+import { add } from './math';
+
+describe('add', () => {
+    test('adds two numbers', () => {
+        expect(add(1, 2)).toBe(3);
     });
 
-    it('should subtract two numbers correctly', () => {
-        const result = 5 - 2;
-        expect(result).toBe(3);
+    test.each([
+        [ 1, 1, 2 ],
+        [ 2, 3, 5 ]
+    ])('%d + %d = %d', (a, b, sum) => {
+        expect(add(a, b)).toBe(sum);
     });
 });
 ```
 
-Running the suite:
+```bash
+npx xjet
+```
 
-![Run](./docs/public/images/run.png)
+## CLI
 
-![Run](./docs/public/images/run1.png)
+```bash
+xjet [options] [paths or globs...]
+```
 
-![Run](./docs/public/images/run2.png)
+| Flag | Description |
+| --- | --- |
+| `-c`, `--config <file>` | Config file (default `xJet/config.xjet.ts`). |
+| `-f`, `--filter <regex>` | Run tests whose full name `describe > test` matches. |
+| `-e`, `--exact <name>` | Run the test or describe with exactly this full name. |
+| `-r`, `--reporter <name>` | `default`, `json`, `junit`, or the path of a reporter module. |
+| `--outputFile <file>` | Write the `json` or `junit` report to a file. |
+| `-l`, `--logLevel <level>` | `silent`, `error`, `warn`, `info`, or `debug`. |
+| `-t`, `--timeout <ms>` | Default timeout of tests and hooks (5000). |
+| `-p`, `--parallel <n>` | Suites that run at once (cores minus one). |
+| `-b`, `--bail` | Stop at the first failed suite. |
+| `-w`, `--watch` | Rerun the affected specs when files change. |
+| `--coverage` | Collect and report coverage. |
+| `--randomize`, `--seed <n>` | Shuffle the test order, reproducibly. |
+| `--clearMocks`, `--resetMocks`, `--restoreMocks` | Clean every mock before each test. |
 
-## Compatibility
+The process exits with `0` when everything passed, `1` when a test, suite, or coverage threshold failed, and `2` when
+the run could not start. See [CLI Options](https://remotex-labs.github.io/xJet/configuration/cli) for every flag.
 
-- Node.js 20 or later
-- All modern browsers (via bundlers)
-- TypeScript 4.5 or later
+## Configuration
+
+```ts
+// xJet/config.xjet.ts
+import type { xJetConfig } from '@remotex-labs/xjet';
+
+export default {
+    files: [ 'src/**/*.spec.ts' ],
+    timeout: 10_000,
+    restoreMocks: true,
+    coverage: {
+        enabled: true,
+        reporters: [ 'text', 'lcov' ],
+        thresholds: { lines: 90, branches: 80 }
+    }
+} satisfies xJetConfig;
+```
+
+## Coverage
+
+`--coverage` collects V8 coverage in every worker, maps it through the source maps to your TypeScript, and prints a
+table of line, function, and branch percentages with the uncovered lines. `lcov` and `json` reports go to `coverage/`,
+and thresholds fail the run when coverage drops. No external coverage library is needed.
+
+## Mocking
+
+```ts
+import { readFileSync } from 'fs';
+import { loadConfig } from './config';
+import { notify } from './notify';
+
+// Replace a module for the whole spec, bundled, external, or built-in
+xJet.mock('fs', actual => ({ ...actual, readFileSync: xJet.fn(() => '{"port":8080}') }));
+
+test('loads the config and notifies', () => {
+    xJet.mock(notify);                       // replace one imported binding
+    xJet.stubEnv('NODE_ENV', 'test');        // set an environment variable for this test
+
+    expect(loadConfig().port).toBe(8080);
+    expect(readFileSync).toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith('loaded');
+
+    xJet.restoreAllMocks();                  // restores mocks, spies, and stubs
+});
+```
+
+Matchers come from [xJet-expect](https://remotex-labs.github.io/xJet-expect/).
 
 ## Documentation
 
-Full guides and the complete API reference live at
-**[remotex-labs.github.io/xJet](https://remotex-labs.github.io/xJet/)**:
+Full guides and the API reference live at **[remotex-labs.github.io/xJet](https://remotex-labs.github.io/xJet/)**:
 
+- [Getting Started](https://remotex-labs.github.io/xJet/guide)
+- [Release Notes](https://remotex-labs.github.io/xJet/release)
 - [CLI Options](https://remotex-labs.github.io/xJet/configuration/cli)
-- [Test Structure](https://remotex-labs.github.io/xJet/tests/test)
-- [Mocking APIs](https://remotex-labs.github.io/xJet/mocks/mock)
-- [Timer Manipulation](https://remotex-labs.github.io/xJet/mocks/timer)
-- [Matchers Reference](https://remotex-labs.github.io/xJet/xjet-expect/equality)
+- [Coverage](https://remotex-labs.github.io/xJet/configuration/coverage)
+- [Reporters](https://remotex-labs.github.io/xJet/configuration/output)
+- [Tests](https://remotex-labs.github.io/xJet/tests/test)
+- [Mocks](https://remotex-labs.github.io/xJet/mocks/mock)
+- [Timers](https://remotex-labs.github.io/xJet/mocks/timer)
 
 ## Contributing
 

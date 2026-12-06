@@ -1,30 +1,27 @@
 /**
- * Import will remove at compile time
+ * Type-only imports erased during TypeScript compilation.
  */
 
-import type { xExpect } from '@remotex-labs/xjet-expect';
-import type { fnImplementation } from '@shared/mock/fn.mock';
-import type { mockImplementation } from '@shared/mock/fn.mock';
-import type { spyOnImplementation } from '@shared/mock/spy.mock';
-import type * as FakeTimer from '@shared/services/timer.service';
-import type { afterAllDirective, afterEachDirective } from '@shared/directives/hook.directive';
-import type { beforeAllDirective, beforeEachDirective } from '@shared/directives/hook.directive';
-import type { TestDirectiveInterface } from '@shared/directives/interfaces/test-directive.interface';
-import type { DescribeDirectiveInterface } from '@shared/directives/interfaces/describe-directive.interface';
+import type * as Stubs from '@runtime/mock/stub';
+import type * as Timers from '@runtime/timers/timers';
+import type { mockModule } from '@runtime/mock/module.mock';
+import type { spyOnImplementation } from '@runtime/mock/spy.mock';
+import type { expect as expectValue } from '@remotex-labs/xjet-expect';
+import type { fnImplementation, mockImplementation } from '@runtime/mock/fn.mock';
+import type { DescribeDirectiveInterface, HookDirectiveType, TestDirectiveInterface } from '@runtime/interfaces/api.interface';
 
 /**
  * Exports types
  */
 
-export type { xJetConfig, TestRunnerInterface } from '@configuration/interfaces/configuration.interface';
-
-/**
- * Exports modules
- */
-
-export type * from '@messages/messages.module';
-export { MockState } from '@shared/states/mock.state';
-export { encodeErrorSchema } from '@packets/packets.module';
+export type { xJetConfig, ConfigInterface, CoverageOptionsInterface } from '@config/interfaces/config.interface';
+export type { FrameInterface, ResolvedErrorInterface } from '@host/stack';
+export type * from '@report/interfaces/reporter.interface';
+export type * from '@runtime/interfaces/api.interface';
+export type { MockState } from '@runtime/mock/mock.state';
+export type { ModuleFactoryType } from '@runtime/mock/module.mock';
+export type { DeepPartialType } from '@runtime/mock/interfaces/mock-state.interface';
+export type { MockOfType, SpyOfType } from '@runtime/mock/interfaces/fn-mock.interface';
 
 /**
  * Export global variables
@@ -33,15 +30,18 @@ export { encodeErrorSchema } from '@packets/packets.module';
 declare global {
     namespace xJet {
         /**
-         * Mock
+         * Mocks
          */
 
         const fn: typeof fnImplementation;
-        const mock: typeof mockImplementation;
+        const mock: typeof mockImplementation & typeof mockModule;
         const spyOn: typeof spyOnImplementation;
         const clearAllMocks: () => void;
         const resetAllMocks: () => void;
         const restoreAllMocks: () => void;
+        const stubEnv: typeof Stubs.stubEnv;
+        const stubGlobal: typeof Stubs.stubGlobal;
+        const unstubAll: typeof Stubs.unstubAll;
 
         /**
          * Logs
@@ -51,30 +51,41 @@ declare global {
         const info: typeof console.info;
         const warn: typeof console.warn;
         const error: typeof console.error;
-        const debug: typeof console.error;
+        const debug: typeof console.debug;
 
         /**
          * Timers
          */
 
-        const runAllTimers: typeof FakeTimer.runAllTimers;
-        const useFakeTimers: typeof FakeTimer.useFakeTimers;
-        const useRealTimers: typeof FakeTimer.useRealTimers;
-        const clearAllTimers: typeof FakeTimer.clearAllTimers;
-        const runAllTimersAsync: typeof FakeTimer.runAllTimersAsync;
-        const advanceTimersByTime: typeof FakeTimer.advanceTimersByTime;
-        const runOnlyPendingTimers: typeof FakeTimer.runOnlyPendingTimers;
-        const runOnlyPendingTimersAsync: typeof FakeTimer.runOnlyPendingTimersAsync;
+        const useFakeTimers: typeof Timers.useFakeTimers;
+        const useRealTimers: typeof Timers.useRealTimers;
+        const clearAllTimers: typeof Timers.clearAllTimers;
+        const runAllTimers: typeof Timers.runAllTimers;
+        const runAllTimersAsync: typeof Timers.runAllTimersAsync;
+        const runOnlyPendingTimers: typeof Timers.runOnlyPendingTimers;
+        const runOnlyPendingTimersAsync: typeof Timers.runOnlyPendingTimersAsync;
+        const advanceTimersByTime: typeof Timers.advanceTimersByTime;
+        const advanceTimersByTimeAsync: typeof Timers.advanceTimersByTimeAsync;
+        const flushPromises: typeof Timers.flushPromises;
+        const waitFor: typeof Timers.waitFor;
     }
 
     const it: TestDirectiveInterface;
     const test: TestDirectiveInterface;
-    const expect: typeof xExpect;
+    const expect: typeof expectValue;
     const describe: DescribeDirectiveInterface;
-    const afterAll: typeof afterAllDirective;
-    const beforeAll: typeof beforeAllDirective;
-    const afterEach: typeof afterEachDirective;
-    const beforeEach: typeof beforeEachDirective;
+    const beforeAll: HookDirectiveType;
+    const afterAll: HookDirectiveType;
+    const beforeEach: HookDirectiveType;
+    const afterEach: HookDirectiveType;
+
+    /**
+     * Fails the running test with a message.
+     *
+     * @since 2.0.0
+     */
+
+    function fail(message?: string): never;
 }
 
 export {};

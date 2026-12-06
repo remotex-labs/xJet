@@ -1,0 +1,144 @@
+# Reporters
+
+A reporter receives the progress of a run and prints or writes the result. xJet ships three, and any module that
+default-exports a reporter class can be used instead.
+
+```bash
+xjet --reporter junit --outputFile reports/junit.xml
+```
+
+| Name | Output |
+| --- | --- |
+| `default` | The live terminal report. |
+| `json` | The whole run as one JSON document. |
+| `junit` | JUnit XML, the format CI services read. |
+| a path | A [custom reporter](#custom-reporters) module, resolved from the working directory. |
+
+The `json` and `junit` reports go to stdout, or to [`outputFile`](file#options) when it is set.
+
+## Default
+
+On a terminal, the default reporter keeps a live area at the bottom of the screen: a spinner for every running suite
+with the test it is on, and a progress bar for the whole run. The area is redrawn in place with synchronized output,
+so it does not flicker. When a suite finishes, a `PASS` or `FAIL` line is printed above the live area, followed by
+the suite's [logs](../log) and failures.
+
+Each failure shows the error, a code frame of the first frame in your code, and the stack. Positions are mapped through
+the source maps to the TypeScript source with [xMap](https://remotex-labs.github.io/xMap/).
+
+The run ends with a summary:
+
+| Line | Content |
+| --- | --- |
+| `Suites` | Failed and passed spec files. |
+| `Tests` | Failed, passed, skipped, and todo tests. |
+| `Time` | Wall time of the run. |
+| `Seed` | The shuffle seed, when the order was [randomized](cli#randomized-order). |
+
+When the output is not a TTY, such as a pipe or a CI log, the reporter prints the same information as plain lines with colors stripped.
+The `CI` environment variable also turns the live area off, and `NO_COLOR` turns colors off on a terminal. [`--verbose`](cli#options) lists every test, not only the failures.
+
+::: tip 🎨 Terminal output
+The live area and colors are drawn with [xAnsi](https://remotex-labs.github.io/xAnsi/), the remotex-labs ANSI toolkit.
+:::
+
+## JSON
+
+`json` prints one document when the run ends. It is the [`SummaryInterface`](#types) with each suite's `file` relative
+to the project and ANSI colors stripped from messages.
+
+```json
+{
+    "suites": [
+        {
+            "source": "/project/src/math.spec.ts",
+            "file": "src/math.spec.ts",
+            "tests": [
+                { "path": [ "add" ], "name": "adds two numbers", "status": "passed", "duration": 0.4, "errors": [] }
+            ],
+            "errors": [],
+            "logs": [],
+            "duration": 12.1,
+            "failed": false
+        }
+    ],
+    "tests": { "passed": 1, "failed": 0, "skipped": 0, "todo": 0 },
+    "failedSuites": 0,
+    "duration": 310.5,
+    "bailed": false
+}
+```
+
+## JUnit
+
+`junit` writes one `testsuites` root with a `testsuite` per spec file and a `testcase` per test.
+Skipped and todo tests carry a `skipped` element. An error outside any test, such as a build error or a failing
+`afterAll` hook, becomes an extra test case with an `error` element, so CI shows it even when no test failed.
+
+```bash
+xjet -r junit --outputFile reports/junit.xml
+```
+
+## Custom reporters
+
+A reporter module default-exports a class. xJet constructs it with the resolved configuration and calls the methods
+it defines; every method is optional.
+
+```ts
+// reporters/count.reporter.ts
+import type { ConfigInterface, ReporterInterface, SummaryInterface, TestResultInterface } from '@remotex-labs/xjet';
+
+export default class CountReporter implements ReporterInterface {
+    private failed: Array<string> = [];
+
+    constructor(private readonly config: ConfigInterface) {}
+
+    testEnd(source: string, test: TestResultInterface): void {
+        if (test.status === 'failed') this.failed.push([ ...test.path, test.name ].join(' > '));
+    }
+
+    end(summary: SummaryInterface): void {
+        console.log(`${ summary.tests.passed } passed, ${ summary.tests.failed } failed`);
+        for (const name of this.failed) console.log(`  ✗ ${ name }`);
+    }
+}
+```
+
+```bash
+xjet --reporter ./reporters/count.reporter.js
+```
+
+The path is imported as an ES module, so point it at JavaScript, or at TypeScript when your Node.js runs `.ts` files directly.
+
+### Methods
+
+| Method | Called |
+| --- | --- |
+| `start(sources)` | Once before the first suite, with the spec files of the run. |
+| `suiteStart(source)` | When a suite starts to run. |
+| `testStart(source, path, name)` | When a test starts. |
+| `testEnd(source, test)` | When a test ends, with its `TestResultInterface`. |
+| `log(source, entry)` | For each line a suite logs at or above the configured `logLevel`. |
+| `suiteEnd(result)` | When a suite ends, with its `SuiteResultInterface`. |
+| `end(summary)` | Once after the last suite. It may return a promise, which xJet awaits. |
+
+### Types
+
+Every type is exported from `@remotex-labs/xjet`.
+
+| Type | Fields |
+| --- | --- |
+| `TestResultInterface` | `path`, `name`, `status` (`passed`, `failed`, `skipped`, `todo`), `duration`, `errors`, `location` |
+| `SuiteResultInterface` | `source`, `tests`, `errors` (outside any test), `logs`, `duration`, `failed` |
+| `LogEntryInterface` | `level`, `message`, `path`, `location` |
+| `SummaryInterface` | `suites`, `tests` (count per status), `failedSuites`, `duration`, `seed`, `bailed` |
+| `ResolvedErrorInterface` | `name`, `message`, `frames` (mapped to the source) |
+| `FrameInterface` | `fn`, `file`, `line`, `column` |
+| `ReporterConstructorType` | `new (config: ConfigInterface) => ReporterInterface` |
+
+## See also
+
+- [CLI Options](cli)
+- [Configuration File](file)
+- [Log](../log)
+- [Coverage](coverage)

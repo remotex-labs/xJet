@@ -2,6 +2,11 @@
 
 Number matchers allow you to perform numeric comparisons in your tests, validating that values satisfy specific relationships.
 
+::: tip 📦 xJet-expect
+These matchers come from [`@remotex-labs/xjet-expect`](https://remotex-labs.github.io/xJet-expect/), which xJet installs and
+exposes as the global `expect`. Its documentation has the complete matcher reference.
+:::
+
 ## toBeCloseTo
 
 Checks if a number is approximately equal to an expected value within a specified precision.
@@ -73,3 +78,10 @@ expect(10).toBeGreaterThanOrEqual(10)  // Passes
 expect(10).toBeGreaterThanOrEqual(5)  // Passes
 expect(5).toBeGreaterThanOrEqual(10)  // Fails
 ```
+
+## See also
+
+- [Equality matchers](equality)
+- [String matchers](string)
+- [Object matchers](object)
+- [xJet-expect documentation](https://remotex-labs.github.io/xJet-expect/)

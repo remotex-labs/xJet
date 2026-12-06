@@ -1,35 +1,47 @@
-# Test Suite Lifecycle Hooks in xJet
+# Hooks
 
-Lifecycle hooks allow you to run code at different stages of a test suite:
+Hooks run setup and teardown code around the tests of a describe, or of the whole spec when declared at the top level.
 
-- **beforeAll**: Runs once before all tests in the current test suite.
-- **afterAll**: Runs once after all tests in the current test suite.
-- **beforeEach**: Runs before each test in the suite.
-- **afterEach**: Runs after each test in the suite.
+| Hook | Runs |
+| --- | --- |
+| `beforeAll(fn, timeout?)` | Once, before the first test of its describe. |
+| `afterAll(fn, timeout?)` | Once, after the last test of its describe. |
+| `beforeEach(fn, timeout?)` | Before every test inside its describe, nested ones included. |
+| `afterEach(fn, timeout?)` | After every test inside its describe, nested ones included. |
 
-Each hook can handle synchronous actions, Promises/async functions,
-or code using a callback (the classic “done” pattern).
-
-## Inheritance and Execution Order
-
-xJet hooks are **inherited down the describe tree**, and **executed in a defined parent-to-child (root-to-leaf) order**:
-
-- **beforeAll**: Runs once per describe block, before any tests or nested describes within that block begin. If you nest describes,
-    every relevant `beforeAll` hook (from the root outward) is called, in order.
-- **beforeEach**: Runs before every test, cascading from root-most to leaf-most describe (outermost parent first, innermost child last).
-- **afterEach**: Runs after every test, cascading from innermost child to outermost parent (leaf to root).
-- **afterAll**: Runs once per describe block, after all tests and nested describes have finished, from innermost child describe to the outermost parent (leaf to root).
-
-### Example
+A hook body may be synchronous, return a promise, or take a `done` callback, exactly like a [test body](test#async-tests).
+The optional `timeout` is in milliseconds and defaults to the configured [`timeout`](../configuration/file#options).
 
 ```ts
-beforeEach(() => console.log('root'));
+beforeAll(async () => {
+    await db.connect();
+});
+
+afterEach(() => {
+    xJet.restoreAllMocks();
+});
+
+beforeEach(done => {
+    cache.clear(done);
+}, 1000);
+```
+
+## Order
+
+`beforeEach` hooks run from the outermost describe in, and `afterEach` hooks from the innermost describe out.
+`beforeAll` and `afterAll` run around the describe they belong to.
+
+```ts
+beforeEach(() => console.log('root beforeEach'));
+
 describe('A', () => {
     beforeAll(() => console.log('A beforeAll'));
     beforeEach(() => console.log('A beforeEach'));
+    afterEach(() => console.log('A afterEach'));
+
     describe('B', () => {
-        beforeAll(() => console.log('B beforeAll'));
         beforeEach(() => console.log('B beforeEach'));
+        afterEach(() => console.log('B afterEach'));
         test('my test', () => console.log('test'));
     });
 });
@@ -37,34 +49,25 @@ describe('A', () => {
 
 ```text
 A beforeAll
-B beforeAll
-root
+root beforeEach
 A beforeEach
 B beforeEach
 test
+B afterEach
+A afterEach
 ```
 
-## Hook Function Styles and Timeouts
+## Errors in hooks
 
-Every lifecycle hook can be provided in one of several forms:
+| Hook fails | Result |
+| --- | --- |
+| `beforeEach` | The test fails. The remaining `beforeEach` hooks and the test body are skipped; the `afterEach` hooks still run. |
+| `afterEach` | The test fails. Every other `afterEach` hook still runs. |
+| `beforeAll` | Every test in its describe fails with the hook's error, without running. |
+| `afterAll` | The tests keep their results, and the error is reported as a suite error, which fails the suite. |
 
-- **Synchronous** (just a function, no `done`, no `async`)
-- **With Timeout** (second argument specifies max time in milliseconds)
-- **Async** (returns a Promise or marked as `async`)
-- **Callback style** (`done` parameter; call `done()` on completion)
+## See also
 
-You can combine these forms, for example, specifying a timeout for an async or callback-style hook.
-
-```ts
-beforeAll(() => { /* Synchronous setup code here */ });
-beforeAll(() => { /* Synchronous with timeout; this function must complete in 5000ms */ }, 5000);
-beforeAll(async () => { /* Async code with automatic waiting for Promise resolution */ });
-beforeAll((done) => { /* Callback-based, call done() when finished setTimeout(done, 100); */ });
-```
-
-## Key Points
-
-- Hooks in parent describes affect all their children.
-- `beforeAll` and `beforeEach` hooks always run in parent-to-child order (root-to-leaf).
-- `afterEach` and `afterAll` hooks run in child-to-parent order (leaf-to-root).
-- This guarantees that setup and teardown flow is predictable for all your nested and composed test structures.
+- [Tests](test)
+- [Describe](describe)
+- [Mocks cleanup options](../configuration/cli#options)

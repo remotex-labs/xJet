@@ -1,15 +1,18 @@
 ---
 layout: home
 title: 'xJet'
-titleTemplate: 'Modern Testing Framework for JavaScript/TypeScript'
+titleTemplate: 'Fast TypeScript test runner'
 hero:
   name: 'xJet'
   text: 'Run Automated Tests Anywhere, Effortlessly'
-  tagline: A powerful, flexible testing framework for JavaScript and TypeScript applications with familiar Jest-like syntax and powerful mocking capabilities.
+  tagline: A test runner for TypeScript and JavaScript with a Jest-like API, isolated worker threads, built-in coverage, and module mocks.
   actions:
     - theme: brand
       text: Get Started
       link: /guide
+    - theme: alt
+      text: Release Notes
+      link: /release
     - theme: alt
       text: View on GitHub
       link: https://github.com/remotex-labs/xJet
@@ -19,20 +22,20 @@ hero:
 features:
   - icon: 🧪
     title: Familiar API
-    details: Uses a Jest-like interface with describe, it, test, and expect functions, making it easy to adopt for teams familiar with Jest.
+    details: describe, test, it, hooks, .each tables, and expect, with the modifiers you already know from Jest.
+  - icon: 🧵
+    title: Isolated and parallel
+    details: Every spec file is bundled with esbuild and runs in its own worker thread, several at a time.
   - icon: 🔄
-    title: Powerful Mocking
-    details: Complete suite of mocking utilities including fn, mock, and spyOn for effective test isolation.
-  - icon: ⚡
-    title: TypeScript-Friendly
-    details: First-class TypeScript support with full type definitions for maximum safety, autocomplete, and great IDE support.
+    title: Mocks that reach
+    details: Mock a binding, a whole module by id, a property, a global, or an environment variable, and restore it all in one call.
+  - icon: 📊
+    title: Built-in coverage
+    details: V8 coverage mapped to your TypeScript lines, functions, and branches, with text, lcov, and json reports and thresholds.
   - icon: 🧭
-    title: Flexible Reporting
-    details: Support for different output formats including human-readable, JSON, and JUnit XML for CI/CD integration.
-  - icon: 🔍
-    title: Comprehensive Matchers
-    details: Rich set of matchers for all common data types, designed for precise assertions and clear error messages.
-  - icon: 🚀
-    title: Easy to Configure
-    details: Simple configuration through command-line arguments and configuration files for maximum flexibility.
+    title: Readable output
+    details: A live terminal view, code frames mapped to TypeScript, and json, JUnit, or custom reporters for CI.
+  - icon: ⏱️
+    title: Fake timers
+    details: Control setTimeout, setInterval, and Date.now, with async helpers like waitFor and flushPromises.
 ---
