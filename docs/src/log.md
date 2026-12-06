@@ -1,42 +1,59 @@
-# xJet Logging Utilities
+# Log
 
-`xJet` provides a suite of logging functions designed for use during test runtime.
-These functions let you send logs, errors, warnings,
-or debug output directly to the test runner or reporting layer,
-making it easy to trace, debug, and communicate test state from inside any test or helper.
-
-## API
-
-The following logging methods are available:
-
-- `xJet.log(...args)`
-- `xJet.info(...args)`
-- `xJet.warn(...args)`
-- `xJet.error(...args)`
-- `xJet.debug(...args)`
-
-All functions accept any number of arguments of any type (just like `console.log`) and forward those to the runner/logger.
+Output that a spec writes is captured and printed under its suite, with the name of the test that wrote it and the
+source line it came from. Both `console` and the `xJet` log functions are captured, so logs from the code under test
+show up in the right place too.
 
 ```ts
-xJet.debug('User:', userId, 'Request:', requestDetails);
+test('parses the header', () => {
+    const header = parse(input);
+    xJet.debug('header:', header);   // printed only with --logLevel debug
+    console.warn('deprecated field'); // printed at the warn level
+    expect(header.version).toBe(2);
+});
 ```
 
-## Output
+## Functions
 
-Error:
+| Function | Level | Same as |
+| --- | --- | --- |
+| `xJet.log(...args)` | `info` | `console.log` |
+| `xJet.info(...args)` | `info` | `console.info` |
+| `xJet.warn(...args)` | `warn` | `console.warn` |
+| `xJet.error(...args)` | `error` | `console.error` |
+| `xJet.debug(...args)` | `debug` | `console.debug`, `console.trace` |
 
-![Error](/images/error.png)
+Every function takes any number of values and formats them as `console.log` would.
 
-Debug:
+## Levels
 
-![Debug](/images/debug.png)
+[`logLevel`](configuration/file#options) sets the least severe level that is printed. The default is `info`.
 
-## Summary Table
+| `logLevel` | Prints |
+| --- | --- |
+| `silent` | nothing |
+| `error` | `error` |
+| `warn` | `error`, `warn` |
+| `info` | `error`, `warn`, `info` |
+| `debug` | everything |
 
-| Function          | Purpose                                  | Example Usage                                      |
-|-------------------|------------------------------------------|----------------------------------------------------|
-| `xJet.log`        | General-purpose logging                  | `xJet.log('Test message', obj)`                    |
-| `xJet.info`       | Informational events                     | `xJet.info('Current state:', state)`               |
-| `xJet.warn`       | Potential problems or warnings           | `xJet.warn('Threshold exceeded:', value)`          |
-| `xJet.error`      | Errors or failed operations              | `xJet.error('Exception:', error)`                  |
-| `xJet.debug`      | Detailed debug information               | `xJet.debug('Params:', params)`                    |
+```bash
+xjet --logLevel debug
+```
+
+The value is case-insensitive, so the 1.x spelling `Debug` still works.
+
+## Where logs go
+
+The [default reporter](configuration/output#default) prints a suite's logs when the suite finishes, each with its level,
+the full name of the test that was running, and the source location mapped to TypeScript.
+A log written in a `beforeAll` or `afterAll` hook carries the name of its describe, and one written at the top of the spec has an empty name.
+
+The `json` reporter includes the logs in each suite's `logs` array, and a [custom reporter](configuration/output#custom-reporters)
+receives each line through its `log(source, entry)` method.
+
+## See also
+
+- [CLI Options](configuration/cli)
+- [Reporters](configuration/output)
+- [Getting Started](guide)

@@ -31,33 +31,37 @@ export const config: xBuildConfig = {
         }
     },
     variants: {
-        bash: {
-            declaration: false,
+        // cli: {
+        //     declaration: false,
+        //     define: {
+        //         __VERSION: pkg.version
+        //     },
+        //     esbuild: {
+        //         entryPoints: {
+        //             'bash': 'src/bash.ts',
+        //             'worker': 'src/worker.ts'
+        //         }
+        //     }
+        // },
+        // remote: {
+        //     declaration: false,
+        //     esbuild: {
+        //         format: 'iife',
+        //         platform: 'neutral',
+        //         packages: 'bundle',
+        //         sourcemap: false,
+        //         entryPoints: {
+        //             'remote': 'src/remote.ts'
+        //         }
+        //     }
+        // },
+        index: {
             define: {
                 __VERSION: pkg.version
             },
             esbuild: {
                 entryPoints: {
-                    'bash': 'src/bash.ts'
-                }
-            }
-        },
-        index: {
-            esbuild: {
-                packages: 'bundle',
-                entryPoints: {
                     'index': 'src/index.ts'
-                }
-            }
-        },
-        shared: {
-            esbuild: {
-                minify: false,
-                minifySyntax: true,
-                minifyWhitespace: true,
-                minifyIdentifiers: false,
-                entryPoints: {
-                    'shared': 'src/modules/shared/shared.module.ts'
                 }
             }
         }

@@ -1,15 +1,7 @@
 # Describe
 
-The `describe` directive is used to define and group related tests into tests,
-providing structure, readability, and shared setup for your test specifications.
-Several variants and modifiers exist to improve your workflow:
-
-## `describe`
-
-Defines a group of related tests.
-This function wraps test cases under a common context.
-
-**Example:**
+`describe` groups tests under a shared name and shared [hooks](hooks). Describes nest, and the names of every level
+form the full name of a test, such as `users > admins > can delete`.
 
 ```ts
 describe('Calculator', () => {
@@ -19,122 +11,61 @@ describe('Calculator', () => {
 });
 ```
 
-## `describe.skip`
+A describe body runs once, when the spec loads, to collect the tests and hooks inside it. It must be synchronous:
+a body that returns a promise throws. Put async setup in a [`beforeAll`](hooks) hook instead.
 
-Use `.skip` to mark an entire suite as skipped.
-Skipped suites appear in test reports but are not executed.
+## Modifiers
 
-**Example:**
+| Modifier | Effect |
+| --- | --- |
+| `describe.skip` | Every test inside is reported as skipped. |
+| `describe.only` | The describe runs alone: tests outside every `.only` describe or test in the spec are skipped. |
+| `describe.each` | Registers one describe per case. See [Each](each). |
 
-```ts
-describe.skip('temporarily disabled suite', () => {
-    test('will not run', () => {
-        expect(true).toBe(false);
-    });
-});
-```
+Modifiers chain like the [test modifiers](test#modifiers), so `describe.only.each(...)` works, and a contradicting
+chain such as `describe.skip.only` throws.
 
-## `describe.only`
+## How `.only` works
 
-Use `.only` to run only the marked suite and skip all others.
-This is especially helpful during focused development or debugging.
-
-**Example:**
-
-```ts
-describe.only('run only this suite', () => {
-    test('important case', () => {
-        expect(true).toBe(true);
-    });
-});
-```
-
-> [!CAUTION]
-> If you mark more than one `describe` or test with `.only`, **all of them will be run** and all others will be skipped.
-
-### How `.only` Works
-
-- Marking a `describe.only` or `test.only` tells the runner to execute only those suites/tests, skipping all others not marked with `.only`.
-- If **multiple** suites or tests are marked with `.only`, each of them will be executed (not just one).
-- This is useful for focusing on several related areas without running the entire test set.
-
-### Child Tests Inheritance
-
-When you apply `.only` to a `describe` block, **all child tests and nested describes inside it are included**
-for execution. If you nest `describe.only` inside another describe, only the path(s) with `.only` marker(s) will be run.
-
-### Example
+When a spec contains any `.only`, only the marked describes and tests run. A `describe.only` includes every test and
+nested describe inside it. Several `.only` marks in one spec all run.
 
 ```ts
 describe('users', () => {
     describe.only('admins', () => {
-        test('admin-only feature', () => {
-        })
+        test('admin-only feature', () => {});
     });
+
     describe('guests', () => {
-        test('guest-only feature', () => {
-        })
+        test('guest-only feature', () => {});
     });
 });
+
 describe.only('products', () => {
-    test('product listing', () => {
-    })
+    test('product listing', () => {});
 });
 ```
 
-In the example above:
-
-- Both the `admins` and `products` suites (and all their inner tests) will be run.
-- The `guests` suite and its tests will be skipped.
+Here `admins` and `products` run, and `guests` is skipped. `.only` never affects other spec files.
 
 ## `describe.each`
 
-Creates parameterized/templated test suites.
-This variant enables you to automatically repeat suites or specs with different input data,
-improving coverage and reducing repetition.
-
-You can use both arrays and template tables as shown below:
-
-**Array Example:**
+`describe.each` takes the same tables as [`test.each`](each) and formats the describe name with the same placeholders.
 
 ```ts
-describe.each(1, 2, 3)('%# Square of', value => {
-    test('is positive', () => {
-        expect(value * value).toBeGreaterThan(0);
+describe.each([
+    [ 'json', JSON.parse ],
+    [ 'yaml', parseYaml ]
+])('%s parser', (name, parse) => {
+    test('reads an empty document', () => {
+        expect(parse('{}')).toEqual({});
     });
 });
 ```
 
-**Template Table Example:**
+## See also
 
-```ts
-describe.each` a | b | expected ${ 1 } | ${ 2 } | ${ 3 } ${ 2 } | ${ 3 } | ${ 5 }`
-('%# adds $a and $b to get $expected', ({ a, b, expected }) => {
-    test('calculates sum', () => {
-        expect(a + b).toBe(expected);
-    });
-});
-
-// OR
-
-describe.each` 
-    a      | b      | expected 
-    ${ 1 } | ${ 2 } | ${ 3 } 
-    ${ 2 } | ${ 3 } | ${ 5 }`
-('%# adds $a and $b to get $expected', ({ a, b, expected }) => {
-    test('calculates sum', () => {
-        expect(a + b).toBe(expected);
-    });
-});
-```
-
-> See the [tests/each](/tests/each) section for more advanced usage, options, and best practices on parameterized test suites.
-
-## Summary
-
-- **`describe`**: Group and organize related tests.
-- **`describe.skip`**: Temporarily exclude a suite from runs.
-- **`describe.only`**: Focus on a single suite.
-- **`describe.each`**: Generate repetitive/parameterized suites for data-driven testing.
-
-Use these tools to structure large test suites, increase maintainability, and streamline your testing workflow.
+- [Tests](test)
+- [Hooks](hooks)
+- [Each](each)
+- [CLI selection with `--filter` and `--exact`](../configuration/cli#selecting-tests)

@@ -2,50 +2,40 @@
  * Imports
  */
 
-import { xterm } from '@remotex-labs/xansi/xterm.component';
+import { xterm } from '@remotex-labs/xansi';
 
 /**
- * ASCII art logo for the framework.
+ * The xJet logo, in the figlet font xBuild uses.
  *
- * @remarks
- * This logo is styled using {@link xterm} color utilities when displayed
- * via the {@link bannerComponent}.
- *
- * @example
- * ```ts
- * console.log(asciiLogo);
- * ```
- *
- * @since 1.0.0
+ * @since 2.0.0
  */
 
-export const asciiLogo = `
-        ___      _
-       |_  |    | |
-__  __   | | ___| |_
-\\ \\/ /   | |/ _ \\ __|
- >  </\\__/ /  __/ |_
-/_/\\_\\____/ \\___|\\__|
+const LOGO = String.raw`
+         ___        _
+        |_  |      | |
+__  __    | |  ___ | |_
+\ \/ /    | | / _ \| __|
+ >  < /\__/ /|  __/| |_
+/_/\_\\____/  \___| \__|
 `;
 
 /**
- * Creates a colored ASCII banner including the framework version.
+ * Renders the logo and the version, the way xBuild greets.
+ *
+ * @returns The banner, ending with a blank line
  *
  * @remarks
- * Uses {@link xterm} to render the ASCII logo and
- * {@link xterm} to highlight the `__VERSION` string.
- *
- * @returns A formatted string suitable for console output
+ * The logo is burnt orange and the version bright pink, the colors of xBuild's banner.
+ * `NO_COLOR` turns both off, as xAnsi does for every color.
  *
  * @example
  * ```ts
- * console.log(bannerComponent());
+ * process.stdout.write(banner());
  * ```
  *
- * @see asciiLogo
- * @since 1.0.0
+ * @since 2.0.0
  */
 
-export function bannerComponent(): string {
-    return `${ xterm.burntOrange(asciiLogo) }\nVersion: ${ xterm.brightPink(__VERSION) }\n`;
+export function banner(): string {
+    return `${ xterm.burntOrange(LOGO) }\nVersion: ${ xterm.brightPink(__VERSION) }\n\n`;
 }

@@ -2,43 +2,51 @@
  * Imports
  */
 
-import { xterm } from '@remotex-labs/xansi/xterm.component';
-import { asciiLogo, bannerComponent } from '@components/banner.component';
-
-
-/**
- * Mocks
- */
-
-jest.mock('@remotex-labs/xansi/xterm.component', () => ({
-    xterm: {
-        burntOrange: jest.fn((input: string) => `burntOrange(${ input })`),
-        brightPink: jest.fn((input: string) => `brightPink(${ input })`)
-    }
-}));
-
-// Mock global __VERSION
-(global as any).__VERSION = '1.2.3';
+import { strip, xterm } from '@remotex-labs/xansi';
+import { banner } from '@components/banner.component';
 
 /**
  * Tests
  */
 
-describe('bannerComponent', () => {
-    test('should format ASCII logo with burntOrange', () => {
-        const banner = bannerComponent();
-        expect(xterm.burntOrange).toHaveBeenCalledWith(asciiLogo);
-        expect(banner).toContain(`burntOrange(${ asciiLogo })`);
+describe('banner', () => {
+    test('should draw the xJet logo', () => {
+        const lines = strip(banner()).split('\n');
+
+        expect(lines.slice(1, 7)).toEqual([
+            '         ___        _',
+            '        |_  |      | |',
+            '__  __    | |  ___ | |_',
+            '\\ \\/ /    | | / _ \\| __|',
+            ' >  < /\\__/ /|  __/| |_',
+            '/_/\\_\\\\____/  \\___| \\__|'
+        ]);
     });
 
-    test('should format version with brightPink', () => {
-        const banner = bannerComponent();
-        expect(xterm.brightPink).toHaveBeenCalledWith('1.2.3');
-        expect(banner).toContain('brightPink(1.2.3)');
+    test('should show the version that the build defines', () => {
+        expect(strip(banner())).toContain(`\nVersion: ${ __VERSION }\n`);
     });
 
-    test('should return a formatted string with logo and version', () => {
-        const banner = bannerComponent();
-        expect(banner).toMatch(/burntOrange\([\s\S]+\)\nVersion: brightPink\(1\.2\.3\)\n/);
+    test('should color the logo burnt orange and the version bright pink, as xBuild does', () => {
+        const text = banner();
+        const logo = strip(text).split('\nVersion:')[0];
+
+        expect(text.startsWith(xterm.burntOrange(logo))).toBe(true);
+        expect(text).toContain(xterm.brightPink(__VERSION));
+    });
+
+    test('should end with a blank line, so the next output starts apart from it', () => {
+        expect(banner().endsWith('\n\n')).toBe(true);
+    });
+
+    test('should leave the colors out with NO_COLOR', () => {
+        const global = <Record<string, unknown>> globalThis;
+        global.NO_COLOR = '1';
+
+        try {
+            expect(banner()).toBe(strip(banner()));
+        } finally {
+            delete global.NO_COLOR;
+        }
     });
 });

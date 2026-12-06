@@ -2,6 +2,11 @@
 
 String matchers help you test string values, allowing you to check string content, patterns, and properties.
 
+::: tip 📦 xJet-expect
+These matchers come from [`@remotex-labs/xjet-expect`](https://remotex-labs.github.io/xJet-expect/), which xJet installs and
+exposes as the global `expect`. Its documentation has the complete matcher reference.
+:::
+
 ## toHaveLength
 
 Checks if a string (or any object with a `length` property) has the expected length.
@@ -105,3 +110,10 @@ test('username has valid length', () => {
   expect(username.length).toBeLessThanOrEqual(20)
 })
 ```
+
+## See also
+
+- [Equality matchers](equality)
+- [Number matchers](number)
+- [Object matchers](object)
+- [xJet-expect documentation](https://remotex-labs.github.io/xJet-expect/)

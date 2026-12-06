@@ -2,6 +2,11 @@
 
 Object matchers allow you to test properties, structures, and relationships of objects and arrays in your tests.
 
+::: tip 📦 xJet-expect
+These matchers come from [`@remotex-labs/xjet-expect`](https://remotex-labs.github.io/xJet-expect/), which xJet installs and
+exposes as the global `expect`. Its documentation has the complete matcher reference.
+:::
+
 ## toHaveProperty
 
 Checks if an object has a specified property path, and optionally that the value at that path equals the expected value.
@@ -179,24 +184,24 @@ expect([
 })
 
 // With arrays
-xExpect([[1, 2], [3, 4]]).toContainEqual([1, 2])
+expect([[1, 2], [3, 4]]).toContainEqual([1, 2])
 
 // With asymmetric matchers
-xExpect([
+expect([
   { id: 1, name: 'John' },
   { id: 2, name: 'Jane' }
 ]).toContainEqual(
-  xExpect.objectContaining({ name: 'John' })
+  expect.objectContaining({ name: 'John' })
 )
 
 // Multiple properties
-xExpect([
+expect([
   { id: 1, status: 'active', role: 'admin' },
   { id: 2, status: 'inactive', role: 'user' }
 ]).toContainEqual(
-  xExpect.objectContaining({
+  expect.objectContaining({
     status: 'active',
-    role: xExpect.stringContaining('admin')
+    role: expect.stringContaining('admin')
   })
 )
 ```
@@ -206,7 +211,7 @@ xExpect([
 Checks if an object matches the expected object by performing a deep partial equality comparison.
 
 ``` ts
-xExpect(object).toMatchObject(expected)
+expect(object).toMatchObject(expected)
 ```
 
 ::: info
@@ -221,11 +226,11 @@ Examples:
 
 ``` ts
 // Basic object matching
-xExpect({ name: 'John', age: 30 }).toMatchObject({ name: 'John' })
-xExpect({ a: 1, b: 2, c: 3 }).toMatchObject({ a: 1, c: 3 })
+expect({ name: 'John', age: 30 }).toMatchObject({ name: 'John' })
+expect({ a: 1, b: 2, c: 3 }).toMatchObject({ a: 1, c: 3 })
 
 // Nested objects
-xExpect({
+expect({
   user: {
     name: 'John',
     profile: { role: 'admin', active: true }
@@ -238,14 +243,14 @@ xExpect({
 })
 
 // With arrays
-xExpect({
+expect({
   users: ['John', 'Jane', 'Bob']
 }).toMatchObject({
   users: ['John', 'Jane']
 })
 
 // With asymmetric matchers
-xExpect({
+expect({
   id: 123,
   user: {
     name: 'John',
@@ -254,9 +259,9 @@ xExpect({
   }
 }).toMatchObject({
   user: {
-    name: xExpect.stringContaining('Jo'),
-    age: xExpect.any(Number),
-    created: xExpect.any(Date)
+    name: expect.stringContaining('Jo'),
+    age: expect.any(Number),
+    created: expect.any(Date)
   }
 })
 ```
@@ -270,7 +275,7 @@ xExpect({
 
 ``` ts
 // This passes because all expected properties match
-xExpect({
+expect({
   name: 'John',
   age: 30,
   address: '123 Main St' // Extra property ignored
@@ -280,7 +285,7 @@ xExpect({
 })
 
 // This fails because expected has more properties than received
-xExpect({
+expect({
   name: 'John'
 }).not.toMatchObject({
   name: 'John',
@@ -296,11 +301,11 @@ xExpect({
 test('API returns correct user data', async () => {
   const response = await fetchUser(123)
   
-  xExpect(response).toMatchObject({
+  expect(response).toMatchObject({
     id: 123,
-    name: xExpect.any(String),
-    email: xExpect.stringMatching(/^.+@.+\..+$/),
-    created: xExpect.any(Date)
+    name: expect.any(String),
+    email: expect.stringMatching(/^.+@.+\..+$/),
+    created: expect.any(Date)
   })
 })
 ```
@@ -311,9 +316,9 @@ test('API returns correct user data', async () => {
 test('config object has required properties', () => {
   const config = loadConfig()
   
-  xExpect(config).toHaveProperty('api.url')
-  xExpect(config).toHaveProperty('api.timeout', 5000)
-  xExpect(config).toHaveProperty('debug', false)
+  expect(config).toHaveProperty('api.url')
+  expect(config).toHaveProperty('api.timeout', 5000)
+  expect(config).toHaveProperty('debug', false)
 })
 ```
 
@@ -324,11 +329,11 @@ test('factory creates correct instance types', () => {
   const factory = new ShapeFactory()
   
   const circle = factory.create('circle')
-  xExpect(circle).toBeInstanceOf(Circle)
+  expect(circle).toBeInstanceOf(Circle)
   
   const square = factory.create('square')
-  xExpect(square).toBeInstanceOf(Square)
-  xExpect(square).toBeInstanceOf(Shape)  // inheritance
+  expect(square).toBeInstanceOf(Square)
+  expect(square).toBeInstanceOf(Shape)  // inheritance
 })
 ```
 
@@ -345,13 +350,13 @@ test('filter returns matching items', () => {
   const result = filterItems(items, { status: 'active', type: 'admin' })
   
   // Check if the result contains the expected item
-  xExpect(result).toContainEqual(
-    xExpect.objectContaining({ id: 3, status: 'active', type: 'admin' })
+  expect(result).toContainEqual(
+    expect.objectContaining({ id: 3, status: 'active', type: 'admin' })
   )
   
   // Check that we don't have other items
-  xExpect(result).not.toContainEqual(
-    xExpect.objectContaining({ id: 1 })
+  expect(result).not.toContainEqual(
+    expect.objectContaining({ id: 1 })
   )
 })
 ```
@@ -371,18 +376,25 @@ test('user object has correct structure and values', () => {
   }
   
   // Check basic structure
-  xExpect(user).toHaveProperty('id', 123)
-  xExpect(user).toHaveProperty('name')
-  xExpect(user).toHaveProperty('profile.email')
+  expect(user).toHaveProperty('id', 123)
+  expect(user).toHaveProperty('name')
+  expect(user).toHaveProperty('profile.email')
   
   // Check array content
-  xExpect(user.roles).toContain('admin')
+  expect(user.roles).toContain('admin')
   
   // Check nested object partially
-  xExpect(user).toMatchObject({
+  expect(user).toMatchObject({
     profile: {
       settings: { theme: 'dark' }
     }
   })
 })
 ```
+
+## See also
+
+- [Equality matchers](equality)
+- [Number matchers](number)
+- [String matchers](string)
+- [xJet-expect documentation](https://remotex-labs.github.io/xJet-expect/)

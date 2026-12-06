@@ -1,80 +1,91 @@
+#!/usr/bin/env node
+
 /**
- * Import will remove at compile time
+ * Type-only imports erased during TypeScript compilation.
  */
 
-import type { xExpect } from '@remotex-labs/xjet-expect';
-import type { fnImplementation } from '@shared/mock/fn.mock';
-import type { mockImplementation } from '@shared/mock/fn.mock';
-import type { spyOnImplementation } from '@shared/mock/spy.mock';
-import type * as FakeTimer from '@shared/services/timer.service';
-import type { afterAllDirective, afterEachDirective } from '@shared/directives/hook.directive';
-import type { beforeAllDirective, beforeEachDirective } from '@shared/directives/hook.directive';
-import type { TestDirectiveInterface } from '@shared/directives/interfaces/test-directive.interface';
-import type { DescribeDirectiveInterface } from '@shared/directives/interfaces/describe-directive.interface';
+import type { ArgumentsInterface } from '@argv/interfaces/argv-module.interface';
+
+/**
+ * Imports
+ */
+
+import { xterm } from '@remotex-labs/xansi';
+import { ArgvModule } from '@argv/argv.module';
+import { inject } from '@remotex-labs/xinject';
+import { isMainModule } from '@components/entry.component';
 
 /**
  * Exports types
  */
 
-export type { xJetConfig, TestRunnerInterface } from '@configuration/interfaces/configuration.interface';
+export type { Options } from 'yargs';
+export type { ArgumentsInterface, UserExtensionType } from '@argv/interfaces/argv-module.interface';
 
 /**
- * Exports modules
+ * Exports
  */
 
-export type * from '@messages/messages.module';
-export { MockState } from '@shared/states/mock.state';
-export { encodeErrorSchema } from '@packets/packets.module';
+export { COVERAGE_REPORTERS } from '@constants/coverage.constant';
 
 /**
- * Export global variables
+ * Runs xJet from the command line.
+ *
+ * @param argv - The arguments, `process.argv` by default
+ * @returns The parsed command line
+ *
+ * @throws Error - When a flag is unknown or a value is invalid, which the command reports and exits with code `2`
+ *
+ * @remarks
+ * The command line is read in two passes, as xBuild reads it.
+ * The first pass takes only `--config`, so the config file can declare the project's own options,
+ * and the second parses every option strictly.
+ * `--help` and `--version` print and end the process, as yargs does.
+ *
+ * @example
+ * ```ts
+ * await main([ 'node', 'xjet', '--cr', 'html' ]); // { coverage: true, coverageReporters: [ 'html' ], ... }
+ * ```
+ *
+ * @since 2.0.0
  */
 
-declare global {
-    namespace xJet {
-        /**
-         * Mock
-         */
+export async function main(argv: Array<string> = process.argv): Promise<ArgumentsInterface> {
+    const parser = inject(ArgvModule);
+    parser.parseConfigFile(argv);
 
-        const fn: typeof fnImplementation;
-        const mock: typeof mockImplementation;
-        const spyOn: typeof spyOnImplementation;
-        const clearAllMocks: () => void;
-        const resetAllMocks: () => void;
-        const restoreAllMocks: () => void;
-
-        /**
-         * Logs
-         */
-
-        const log: typeof console.log;
-        const info: typeof console.info;
-        const warn: typeof console.warn;
-        const error: typeof console.error;
-        const debug: typeof console.error;
-
-        /**
-         * Timers
-         */
-
-        const runAllTimers: typeof FakeTimer.runAllTimers;
-        const useFakeTimers: typeof FakeTimer.useFakeTimers;
-        const useRealTimers: typeof FakeTimer.useRealTimers;
-        const clearAllTimers: typeof FakeTimer.clearAllTimers;
-        const runAllTimersAsync: typeof FakeTimer.runAllTimersAsync;
-        const advanceTimersByTime: typeof FakeTimer.advanceTimersByTime;
-        const runOnlyPendingTimers: typeof FakeTimer.runOnlyPendingTimers;
-        const runOnlyPendingTimersAsync: typeof FakeTimer.runOnlyPendingTimersAsync;
-    }
-
-    const it: TestDirectiveInterface;
-    const test: TestDirectiveInterface;
-    const expect: typeof xExpect;
-    const describe: DescribeDirectiveInterface;
-    const afterAll: typeof afterAllDirective;
-    const beforeAll: typeof beforeAllDirective;
-    const afterEach: typeof afterEachDirective;
-    const beforeEach: typeof beforeEachDirective;
+    return parser.enhancedParse(argv);
 }
 
-export {};
+/**
+ * Reports an error that stopped the command, and sets the exit code to `2`.
+ *
+ * @param error - The error
+ *
+ * @remarks
+ * Code `2` tells a run that could not start apart from one whose tests failed, which exits with `1`.
+ *
+ * @since 2.0.0
+ */
+
+function fail(error: Error): void {
+    process.stderr.write(`${ xterm.red.bold('xJet:') } ${ error.message }\n`);
+    process.exitCode = 2;
+}
+
+/**
+ * Runs the command when Node.js was started with this file, the ES module form of `require.main === module`.
+ *
+ * @remarks
+ * The same file is the library entry and the `xjet` command,
+ * so importing `@remotex-labs/xjet` never parses the command line or starts a run.
+ * {@link isMainModule} resolves links, since a package manager starts the command through `node_modules/.bin`.
+ * An error that stops the run goes to {@link fail}, which reports it and sets the exit code to `2`.
+ *
+ * @see fail
+ * @see isMainModule
+ *
+ * @since 2.0.0
+ */
+
+if (isMainModule(import.meta.url)) main().catch(fail);

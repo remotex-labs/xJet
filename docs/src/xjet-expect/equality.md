@@ -2,6 +2,11 @@
 
 Equality matchers provide different ways to compare values in your tests, from strict equality to deep object comparison.
 
+::: tip 📦 xJet-expect
+These matchers come from [`@remotex-labs/xjet-expect`](https://remotex-labs.github.io/xJet-expect/), which xJet installs and
+exposes as the global `expect`. Its documentation has the complete matcher reference.
+:::
+
 ## toBe
 
 Checks if the received value is strictly equal to the expected value using `Object.is()`.
@@ -181,9 +186,9 @@ expect([]).toBeTruthy()
 
 expect(false).not.toBeTruthy()
 expect(0).not.toBeTruthy()
-xExpect('').not.toBeTruthy()
-xExpect(null).not.toBeTruthy()
-xExpect(undefined).not.toBeTruthy()
+expect('').not.toBeTruthy()
+expect(null).not.toBeTruthy()
+expect(undefined).not.toBeTruthy()
 ```
 
 ## toBeFalsy
@@ -191,17 +196,24 @@ xExpect(undefined).not.toBeTruthy()
 Checks if the received value is falsy (evaluates to false in a boolean context).
 
 ```ts
-xExpect(false).toBeFalsy()
-xExpect(0).toBeFalsy()
-xExpect('').toBeFalsy()
-xExpect(null).toBeFalsy()
-xExpect(undefined).toBeFalsy()
-xExpect(NaN).toBeFalsy()
+expect(false).toBeFalsy()
+expect(0).toBeFalsy()
+expect('').toBeFalsy()
+expect(null).toBeFalsy()
+expect(undefined).toBeFalsy()
+expect(NaN).toBeFalsy()
 
-xExpect(true).not.toBeFalsy()
-xExpect(1).not.toBeFalsy()
-xExpect('hello').not.toBeFalsy()
-xExpect({}).not.toBeFalsy()
-xExpect([]).not.toBeFalsy()
+expect(true).not.toBeFalsy()
+expect(1).not.toBeFalsy()
+expect('hello').not.toBeFalsy()
+expect({}).not.toBeFalsy()
+expect([]).not.toBeFalsy()
 
 ```
+
+## See also
+
+- [Number matchers](number)
+- [String matchers](string)
+- [Object matchers](object)
+- [xJet-expect documentation](https://remotex-labs.github.io/xJet-expect/)

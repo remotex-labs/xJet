@@ -1,11 +1,13 @@
 {
     "compilerOptions": {
         "strict": true,
+        "experimentalDecorators": true,
         "target": "ESNext",
         "module": "ESNext",
         "baseUrl": ".",
         "outDir": "dist",
         "rootDir": "src",
+        "composite": false,
         "declaration": true,
         "skipLibCheck": true,
         "importHelpers": false,
@@ -23,49 +25,48 @@
             "node"
         ],
         "paths": {
-            "@errors/*": [
-                "src/errors/*"
-            ],
             "@services/*": [
                 "src/services/*"
             ],
             "@providers/*": [
                 "src/providers/*"
             ],
+            "@constants/*": [
+                "src/constants/*"
+            ],
+            "@interfaces/*": [
+                "src/interfaces/*"
+            ],
             "@components/*": [
                 "src/components/*"
             ],
-            "@shared/*": [
-                "src/modules/shared/*"
+            "@runtime/*": [
+                "src/runtime/*"
             ],
-            "@targets/*": [
-                "src/modules/targets/*"
+            "@argv/*": [
+                "src/modules/argv/*"
             ],
             "@reports/*": [
                 "src/modules/reports/*"
             ],
-            "@packets/*": [
-                "src/modules/packets/*"
+            "@coverage/*": [
+                "src/modules/coverage/*"
             ],
-            "@symlinks/*": [
-                "src/modules/symlinks/*"
-            ],
-            "@messages/*": [
-                "src/modules/messages/*"
-            ],
-            "@configuration/*": [
-                "src/configuration/*"
+            "@watch/*": [
+                "src/modules/watch/*"
             ]
         }
     },
     "include": [
-        "src/index.ts",
-        "includes/**/*.ts",
-        "src/modules/shared/shared.module.ts"
+        "src/**/*.ts",
+        "includes/**/*.ts"
     ],
     "exclude": [
         "dist",
         "**/*.spec.ts",
         "node_modules"
+    ],
+    "references": [
+        { "path": "./tsconfig.spec.json" }
     ]
 }

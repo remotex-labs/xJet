@@ -1,161 +1,121 @@
 # Spy
 
-The **Spy** mock allow you to intercept, mock, and observe function and property behavior on objects, classes,
-or constructors. They are commonly used to track function calls, monitor property access,
-and mock or override return values for testing purposes.
-
-## Overview
-
-A spy wraps a function, property, or constructor so you can:
-
-- Monitor calls, arguments, and usage.
-- Mock implementations or return values for controlled testing.
-- Restore original behavior after the test, if needed.
-
-Spies can be applied to:
-
-- **Object methods or properties** (instance or static)
-- **Static properties/methods on classes**
-- **Constructors**
-
-The spy returns a `MockState` object, letting you control and inspect the spy's behavior and usage stats.
-
-## Spying on Object Methods and Properties
+`xJet.spyOn(target, key)` replaces one property of an object in place with a mock. The property may be a method,
+a getter, or a plain value, on an instance, a prototype, a class, or a global such as `console` or `process.stdout`.
+By default the spy calls through to the original, so it observes without changing behavior until you tell it otherwise.
 
 ```ts
-const obj = {
-    myMethod(domeData: any) {
-        return `original ${ domeData }`;
-    },
-    myValue: 'original'
-};
+test('logs a warning', () => {
+    const warn = xJet.spyOn(console, 'warn').mockImplementation(() => undefined);
 
-test('some test', () => {
-    const methodSpy = xJet.spyOn(obj, 'myMethod');
-    const valueSpy = xJet.spyOn(obj, 'myValue');
+    validate({});
 
-    methodSpy.mockReturnValueOnce('some data');
-    valueSpy.mockReturnValueOnce('original2');
-
-    obj.myMethod('test');
-    expect(methodSpy).toHaveLastReturnedWith('some data');
-
-    obj.myMethod('test');
-    expect(methodSpy).toHaveBeenCalledWith('test');
-    expect(methodSpy).toHaveLastReturnedWith('original test');
-
-    console.log(obj.myValue);
-    expect(valueSpy).toHaveLastReturnedWith('original2');
-
-    console.log(obj.myValue);
-    expect(valueSpy).toHaveLastReturnedWith('original');
+    expect(warn).toHaveBeenCalledWith('missing name');
 });
 ```
 
-## Spying on Class Static Properties or Methods
+The spy is the same [mock function](fn#api) as `xJet.fn` returns, and `mockRestore()` puts the original property back.
+
+## Methods
+
+```ts
+const api = {
+    get(path: string) {
+        return `original ${ path }`;
+    }
+};
+
+test('stubs one call, then calls through', () => {
+    const spy = xJet.spyOn(api, 'get');
+    spy.mockReturnValueOnce('stubbed');
+
+    expect(api.get('/a')).toBe('stubbed');
+    expect(api.get('/b')).toBe('original /b');
+    expect(spy).toHaveBeenCalledTimes(2);
+});
+```
+
+Spy on a prototype to affect every instance:
+
+```ts
+xJet.spyOn(Renderer.prototype, 'render').mockReturnValue(undefined);
+```
+
+## Properties and static members
+
+A spy on a value property is a getter mock: each read is a call, and the returned value is what the reader sees.
 
 ```ts
 class Example {
-    static staticProp = 'original';
+    static mode = 'production';
 
-    static staticMethod(x: number) {
-        return x + 1;
+    static double(x: number) {
+        return x * 2;
     }
 }
 
-test('some test', () => {
-    const staticPropSpy = xJet.spyOn(Example, 'staticProp');
-    const staticMethodSpy = xJet.spyOn(Example, 'staticMethod');
+test('spies on static members', () => {
+    xJet.spyOn(Example, 'mode').mockReturnValueOnce('test');
+    xJet.spyOn(Example, 'double').mockImplementationOnce(x => x * 10);
 
-    staticPropSpy.mockReturnValueOnce('changed!');
-    staticMethodSpy.mockImplementationOnce(x => x * 2);
-
-    expect(Example.staticProp).toBe('changed!');
-    expect(Example.staticMethod(3)).toBe(6);
+    expect(Example.mode).toBe('test');
+    expect(Example.double(3)).toBe(30);
 });
 ```
 
-## Global Mock Utilities
+## Spies on packages
 
-These helpers operate on **all active spies/mocks** in your test environment. Use them to reset, clear, or restore mocks in bulk, such as in setup or cleanup hooks:
+Exports of packages loaded from `node_modules` at run time are made writable when the spec first requires them, so
+spying on an imported module object works for external packages and Node.js built-ins alike.
 
-| Function                 | What it does                                                                | Typical Use Case                                 |
-|--------------------------|-----------------------------------------------------------------------------|--------------------------------------------------|
-| `xJet.clearAllMocks()`   | Clears usage data for all mocks (calls, instances, etc).                    | Call histories cleared; behavior remains mocked. |
-| `xJet.resetAllMocks()`   | Resets usage data and restores default/mock behavior (but doesn't un-mock). | Use between tests for a fresh state.             |
-| `xJet.restoreAllMocks()` | Restores all mocks to their original implementation and removes the spy.    | Cleanup after testing to restore real behavior.  |
+```ts
+import fs from 'fs';
 
-**Example:**
+test('pretends the file exists', () => {
+    xJet.spyOn(fs, 'existsSync').mockReturnValue(true);
+    expect(fs.existsSync('/missing')).toBe(true);
+});
+```
+
+To replace a whole module for every test in the spec, use [`xJet.mock('id', factory)`](mock#mocking-a-module-by-id).
+
+## Typing spies
+
+`SpyOfType<T, K>` is the type that `xJet.spyOn(target, key)` returns, for declaring a spy variable.
+
+```ts
+import type { SpyOfType } from '@remotex-labs/xjet';
+import fs from 'fs';
+
+let exists: SpyOfType<typeof fs, 'existsSync'>;
+
+beforeEach(() => {
+    exists = xJet.spyOn(fs, 'existsSync');
+});
+```
+
+## Cleaning up
+
+Spies are tracked with every other mock. Restore them all after each test with `xJet.restoreAllMocks()` in an
+`afterEach` hook, or with the [`restoreMocks`](../configuration/file#options) option.
 
 ```ts
 afterEach(() => {
-    xJet.clearAllMocks();
-});
-
-afterAll(() => {
     xJet.restoreAllMocks();
 });
 ```
 
-## Async mocking:
+| Task | How |
+| --- | --- |
+| Spy on a method | `xJet.spyOn(object, 'method')` |
+| Spy on a property or getter | `xJet.spyOn(object, 'property')` |
+| Spy on every instance | `xJet.spyOn(Class.prototype, 'method')` |
+| Spy on a static member | `xJet.spyOn(Class, 'member')` |
+| Silence a global | `xJet.spyOn(console, 'log').mockImplementation(() => undefined)` |
 
-```ts
-test('some test', async () => {
-    const asyncMock = xJet.fn(async () => 'done');
-    asyncMock.mockResolvedValueOnce('first');
-    asyncMock.mockResolvedValue('always');
+## See also
 
-    await expect(asyncMock()).resolves.toBe('first');
-    await expect(asyncMock()).resolves.toBe('always');
-});
-```
-
-## MockState API
-
-Each spy or mock exposes many methods and getters for powerful mocking and inspection:
-
-| Method / Property              | Description                                                                                                                            |
-|--------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|
-| `getMockName()`                | *(for compatibility, no-op)* Returns the name of the mock. Usually for Jest compatibility. *(Currently always returns a placeholder.)* |
-| `mock`                         | Returns the current state and metadata for the mock (calls, instances, contexts, etc).                                                 |
-| `original`                     | Returns the original, unwrapped function or implementation before it was mocked. Great for debugging.                                  |
-| `mockClear()`                  | Clears all call/instance/result history. Use to remove traces of previous invocations, but keeps the current implementation.           |
-| `mockReset()`                  | Resets the mock function to its initial state: clears all history & queued behaviors. Ready for new configuration.                     |
-| `mockRestore()`                | Restores the mock to the original implementation, clears state, and disables further mocking.                                          |
-| `getMockImplementation()`      | Returns the current mock implementation function, or `undefined` if none is set.                                                       |
-| `getNextImplementation()`      | Returns the next (possibly one-time) implementation, or falls back to the default/mock implementation (if any).                        |
-| `mockImplementation(fn)`       | Sets or replaces the main mock implementation.                                                                                         |
-| `mockImplementationOnce(fn)`   | Queues a one-time implementation for just the next call.                                                                               |
-| `mockReturnValue(value)`       | Mocks the default return value for all future calls.                                                                                   |
-| `mockReturnValueOnce(value)`   | Queues a return value to be used once on the next call.                                                                                |
-| `mockResolvedValue(value)`     | Like `mockReturnValue`, but always returns a `Promise` resolved to that value.                                                         |
-| `mockResolvedValueOnce(value)` | Like `mockReturnValueOnce`, but for resolved `Promise` values (one time only).                                                         |
-| `mockRejectedValue(value)`     | Sets the mock to always return a rejected `Promise` with the value.                                                                    |
-| `mockRejectedValueOnce(value)` | Sets the mock to return a rejected `Promise` with the value, only once.                                                                |
-
-### Examples
-
-Set up a basic mock:
-
-```ts
-test('some test', () => {
-    const mockFn = xJet.fn<any, any, any>((x) => x * 2);
-    mockFn.mockImplementationOnce(() => 42);
-    mockFn.mockReturnValueOnce('abc');
-    mockFn.mockReturnValue('always');
-
-    mockFn(10); // 42 (from mockImplementationOnce)
-    mockFn(10); // 'abc' (from mockReturnValueOnce)
-    mockFn(10); // 'always' (from mockReturnValue)
-    mockFn.original(10); // 20 (original, unmocked function)
-});
-```
-
-## Typical Workflow Table
-
-| Task                       | How to Use                                     |
-|----------------------------|------------------------------------------------|
-| Spy on a method            | `spy = xJet.spyOn(obj, 'method')`              |
-| Spy on a property          | `spy = xJet.spyOn(obj, 'property')`            |
-| Spy on static class method | `spy = xJet.spyOn(Class, 'staticMethod')`      |
-| Spy on constructor         | `spy = xJet.spyOn(obj, 'ConstructorName')`     |
+- [Function](fn)
+- [Mock](mock)
+- [Stubs](stubs)
+- [Mock matchers](../xjet-expect/mock)

@@ -1,9 +1,10 @@
 {
     "extends": "./tsconfig.json",
     "compilerOptions": {
+        "composite": true,
+        "rootDir": ".",
         "types": [
-            "node",
-            "jest"
+            "node"
         ]
     },
     "include": [
@@ -13,6 +14,7 @@
     ],
     "exclude": [
         "dist",
-        "node_modules"
+        "node_modules",
+        "config.xbuild.ts"
     ]
 }

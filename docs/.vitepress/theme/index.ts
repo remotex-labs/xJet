@@ -1,5 +1,5 @@
 /**
- * Import will remove at compile time
+ * Type-only imports erased during TypeScript compilation.
  */
 
 import type { VNode } from '@vue/runtime-core';
@@ -17,12 +17,14 @@ import './style.css';
 
 import { h } from 'vue';
 import DefaultTheme from 'vitepress/theme';
+import VersionBanner from '@viteplus/versions/components/version-banner.component.vue';
 import VersionSwitcher from '@viteplus/versions/components/version-switcher.component.vue';
 
 export default {
     extends: DefaultTheme,
     Layout: (): VNode => {
         return h(DefaultTheme.Layout, null, {
+            'layout-top': () => h(VersionBanner)
         });
     },
     enhanceApp({ app }): Awaitable<void> {
