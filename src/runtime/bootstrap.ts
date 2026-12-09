@@ -2,6 +2,7 @@
  * Type-only imports erased during TypeScript compilation.
  */
 
+import type { CoverageCountsInterface } from '@coverage/services/interfaces/collector-service.interface';
 import type { ErrorPayloadInterface, LogLevelType, WorkerEventType, WorkerOptionsInterface } from '@interfaces/events.interface';
 
 /**
@@ -11,6 +12,7 @@ import type { ErrorPayloadInterface, LogLevelType, WorkerEventType, WorkerOption
 import * as timers from '@runtime/timers/timers';
 import { expect } from '@remotex-labs/xjet-expect';
 import { spyOnImplementation } from '@runtime/mock/spy.mock';
+import { COVERAGE_GLOBAL } from '@constants/coverage.constant';
 import { toPayload } from '@runtime/components/error.component';
 import { mockModule, moduleStub } from '@runtime/mock/module.mock';
 import { stubEnv, stubGlobal, unstubAll } from '@runtime/mock/stub';
@@ -50,6 +52,9 @@ export function installGlobals(
     // Set before the spec declares anything, since a remote spec declares its tests before the suite starts
     setScriptFile(options.script, options.offset);
     setDefaultTimeout(options.timeout);
+
+    // The counters of an earlier suite in the same realm must not count again
+    if (options.coverage) (<Record<string, unknown>> globalThis)[COVERAGE_GLOBAL] = {};
 
     const logger = (level: LogLevelType) => (...args: Array<unknown>): void => {
         emit({ kind: 'log', level, message: format(...args), path: runningPath, location: callSite() });
@@ -102,7 +107,6 @@ export function installGlobals(
  * @param options - The options of the suite
  * @param emit - Sends an event to the host
  * @param collect - Runs the suite script, which declares the tests; empty when the script already ran
- * @param coverage - Takes the coverage of the script once the suite ran, when coverage is collected
  *
  * @remarks
  * Errors outside any test, such as a throw while the script declares its tests
@@ -113,7 +117,7 @@ export function installGlobals(
  */
 
 export async function executeSuite(
-    options: WorkerOptionsInterface, emit: EmitType, collect: () => void, coverage?: () => Promise<Array<unknown> | undefined>
+    options: WorkerOptionsInterface, emit: EmitType, collect: () => void
 ): Promise<void> {
     const start = Date.now();
     const errors: Array<ErrorPayloadInterface> = [];
@@ -139,5 +143,6 @@ export async function executeSuite(
         errors.push(toPayload(error));
     }
 
-    emit({ kind: 'done', duration: Date.now() - start, errors, coverage: await coverage?.() });
+    const coverage = options.coverage ? <Record<string, CoverageCountsInterface>> (<Record<string, unknown>> globalThis)[COVERAGE_GLOBAL] : undefined;
+    emit({ kind: 'done', duration: Date.now() - start, errors, coverage });
 }

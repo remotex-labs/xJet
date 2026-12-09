@@ -633,19 +633,33 @@ describe('RunnerService', () => {
             expect(suite.tests[1].errors[0]).toContain('bare.spec.ts:7:');
         }, 60_000);
 
-        test('should skip coverage and say why when the suites ran on remote runners', () => {
+        test('should collect coverage from the suites that ran on remote runners', () => {
             const folder = project({
-                'math.spec.ts': specs['math.spec.ts'],
+                'src/sign.ts': lines(
+                    'export function sign(value: number): string {',
+                    '    return value < 0 ? \'negative\' : \'positive\';',
+                    '}',
+                    'export function unused(): number {',
+                    '    return 1;',
+                    '}'
+                ),
+                'sign.spec.ts': lines(
+                    'import { sign } from \'./src/sign\';',
+                    'test(\'signs\', () => { expect(sign(1)).toBe(\'positive\'); });'
+                ),
                 'runner.ts': runnerSource,
                 'xJet/config.xjet.ts': lines(
                     'import { VmRunner } from \'../runner\';',
                     'export default { testRunners: [ new VmRunner(\'one\') ] };'
                 )
             });
-            const covered = run(folder, [ '--coverage' ]);
+            const covered = run(folder, [ '--coverage', '--coverageReporters', 'json-summary' ]);
+            const summary = JSON.parse(readFileSync(join(folder, 'coverage', 'coverage-summary.json'), 'utf8'));
 
-            expect(covered.stderr).toContain('Coverage was not collected: it comes from V8 in local workers, and these suites ran on remote runners.');
-            expect(existsSync(join(folder, 'coverage'))).toBe(false);
+            expect(covered.status).toBe(0);
+            expect(summary.total.functions).toMatchObject({ covered: 1, total: 2 });
+            expect(summary.total.branches).toMatchObject({ covered: 1, total: 2 });
+            expect(summary.total.lines).toMatchObject({ covered: 1, total: 2 });
         }, 60_000);
 
         test('should fail every suite of a runner that cannot connect, with the reason', () => {

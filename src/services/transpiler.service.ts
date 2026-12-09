@@ -15,6 +15,8 @@ import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { Injectable, inject } from '@remotex-labs/xinject';
 import { ConfigurationService } from '@services/configuration.service';
+import { CollectorService } from '@coverage/services/collector.service';
+import { coveragePlugin } from '@coverage/components/instrument.component';
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { mockedModules, mockPlugin } from '@components/mock-plugin.component';
 
@@ -67,10 +69,14 @@ export class TranspilerService {
 
     async build(specs: Array<string>): Promise<Array<BuiltSuiteInterface>> {
         const user = this.config.getValue(config => config.build);
-        const coverage = this.config.getValue(config => config.coverage.enabled);
+        const coverage = this.config.getValue(config => config.coverage);
         const outdir = join(this.cacheDir, 'suites');
-        const options = buildOptions(user, outdir, coverage);
-        const key = createHash('sha1').update(`${ __VERSION }\0${ JSON.stringify(user) }\0${ user.plugins?.map(plugin => plugin.name) }\0${ coverage }`).digest('hex');
+        const options = buildOptions(user, outdir, coverage.enabled);
+        if (coverage.enabled) options.plugins = [ ...options.plugins ?? [], coveragePlugin(inject(CollectorService).included) ];
+
+        // The covered files change what the bundles hold, so they are part of the key
+        const covered = coverage.enabled && JSON.stringify([ coverage.include, coverage.exclude ], (_, value: unknown) => value instanceof RegExp ? String(value) : value);
+        const key = createHash('sha1').update(`${ __VERSION }\0${ JSON.stringify(user) }\0${ user.plugins?.map(plugin => plugin.name) }\0${ covered }`).digest('hex');
         mkdirSync(outdir, { recursive: true });
 
         const suites = specs.map(source => {

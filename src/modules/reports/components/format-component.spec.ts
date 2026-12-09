@@ -80,31 +80,31 @@ describe('codeFrame', () => {
         rmSync(folder, { recursive: true, force: true });
     });
 
-    test('should print two lines around the frame and mark its column', () => {
+    test('should print two highlighted lines around the frame and mark its column', () => {
         const file = join(folder, 'frame.ts');
         writeFileSync(file, [ 'one', 'two', '\tthree();', 'four', 'five', 'six' ].join('\n'));
 
         expect(strip(codeFrame({ fn: '', file, line: 3, column: 5 })).split('\n')).toEqual([
-            '   1 | one',
-            '   2 | two',
-            '>  3 |     three();',
-            '     |     ^',
-            '   4 | four',
-            '   5 | five'
+            '      1 | one',
+            '      2 | two',
+            '    > 3 |     three();',
+            '        |     ^',
+            '      4 | four',
+            '      5 | five'
         ]);
     });
 
-    test('should widen the gutter for the last line number shown', () => {
+    test('should right-align the line numbers in the gutter', () => {
         const file = join(folder, 'wide.ts');
         writeFileSync(file, Array.from({ length: 12 }, (_, index) => `line ${ index + 1 }`).join('\n'));
 
         expect(strip(codeFrame({ fn: '', file, line: 9, column: 1 })).split('\n')).toEqual([
-            '    7 | line 7',
-            '    8 | line 8',
-            '>   9 | line 9',
-            '      | ^',
-            '   10 | line 10',
-            '   11 | line 11'
+            '      7 | line 7',
+            '      8 | line 8',
+            '    > 9 | line 9',
+            '        | ^',
+            '     10 | line 10',
+            '     11 | line 11'
         ]);
     });
 
@@ -124,8 +124,8 @@ describe('codeFrame', () => {
         expect(text.split('\n')).toEqual([
             '> Error: boom',
             '> ',
-            '> >  1 | throw new Error();',
-            '>      | ^',
+            '>     > 1 | throw new Error();',
+            '>         | ^',
             '> ',
             `> at run (${ short(file) }:1:1)`
         ]);
@@ -190,7 +190,7 @@ describe('formatSuite', () => {
     test('should print the location of a failed test after its header', () => {
         const tests = [{ path: [], name: 'bad', status: 'failed', duration: 1, errors: [], location: { fn: '', file: join(process.cwd(), 'a.ts'), line: 4, column: 2 } }];
 
-        expect(strip(formatSuite(result(true, { tests }), false))).toContain('  ● bad (a.ts:4:2)');
+        expect(strip(formatSuite(result(true, { tests }), false))).toContain('  ● bad\n    a.ts:4:2\n');
     });
 
     test('should list every test when verbose', () => {

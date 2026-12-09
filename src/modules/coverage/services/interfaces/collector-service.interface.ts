@@ -1,65 +1,59 @@
 /**
- * A V8 coverage range: a span of the script and how often it ran.
+ * Where each counter of an instrumented file sits in the source, as `[ line, column ]`, both from 1.
  *
  * @since 2.0.0
  */
 
-export interface RangeInterface {
+export interface CoverageMetaInterface {
     /**
-     * The offset where the range starts in the script.
+     * The start of each statement.
      *
      * @since 2.0.0
      */
 
-    startOffset: number;
+    s: Array<[ number, number ]>;
 
     /**
-     * The offset where the range ends in the script, exclusive.
+     * The name and the start of each function.
      *
      * @since 2.0.0
      */
 
-    endOffset: number;
+    f: Array<[ string, number, number ]>;
 
     /**
-     * How often the code in the range ran.
+     * The start of each branch arm: both sides of an `if`, a `? :`, or a `&&`, `||`, and `??`, and each `case`.
      *
      * @since 2.0.0
      */
 
-    count: number;
+    b: Array<[ number, number ]>;
 }
 
 /**
- * The V8 coverage of one function.
+ * The counters of one instrumented file after a suite ran, with where each counter sits.
  *
  * @since 2.0.0
  */
 
-export interface FunctionCoverageInterface {
+export interface CoverageCountsInterface {
     /**
-     * The function name, empty for the script itself and for anonymous functions.
+     * The positions of the counters.
      *
      * @since 2.0.0
      */
 
-    functionName: string;
+    m: CoverageMetaInterface;
 
     /**
-     * The body of the function first, then the blocks that ran a different number of times.
+     * How often each statement, function, and branch arm ran, in the order of {@link CoverageCountsInterface.m}.
      *
      * @since 2.0.0
      */
 
-    ranges: Array<RangeInterface>;
-
-    /**
-     * Whether V8 reported the blocks inside the function, not only its body.
-     *
-     * @since 2.0.0
-     */
-
-    isBlockCoverage: boolean;
+    s: Array<number>;
+    f: Array<number>;
+    b: Array<number>;
 }
 
 /**

@@ -32,8 +32,9 @@ xjet src --coverage --randomize
 - **Added**: The global [`fail(message)`](tests/test#failing-a-test-on-purpose) and `expect.assertions(n)` / `expect.hasAssertions()`.
 - **Added**: Mocks expose `_isMockFunction`, `getMockName()`, `mockName()`, `mock.lastCall`, and a global `invocationCallOrder`.
 - **Added**: The `MockOfType`, `SpyOfType`, and `DeepPartialType` helper types, and `mockReturnValue` / `mockResolvedValue` accept deep-partial values.
-- **Changed**: The terminal report is a full screen built on [xAnsi](https://remotex-labs.github.io/xAnsi/) 2: a header with the counts,
-  a scrolling list of every file and test, a details pane, and a progress bar, then a Jest-style `PASS` or `FAIL` report when the run ends.
+- **Changed**: The terminal report prints a Jest-style `PASS` or `FAIL` block per suite as it finishes, under a small live footer
+  built on [xAnsi](https://remotex-labs.github.io/xAnsi/) 2 with the running files and a progress bar. It stays inline,
+  so it works in watch mode and reflows on resize.
   Without a TTY or in CI it prints plain lines and keeps the colors, which only `NO_COLOR` removes.
 - **Changed**: Failures show a code frame of the first frame in your code, mapped to TypeScript through
   [xMap](https://remotex-labs.github.io/xMap/).

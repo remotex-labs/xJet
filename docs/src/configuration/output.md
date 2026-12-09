@@ -18,40 +18,35 @@ The `json` and `junit` reports go to stdout, or to [`outputFile`](file#options) 
 
 ## Default
 
-On a terminal, the run draws on a full screen built with [xAnsi](https://remotex-labs.github.io/xAnsi/):
+The default reporter opens with the xJet logo and version, as xBuild does; `json`, `junit`, and custom reporters leave it out
+so their output stays clean. `--help` shows it too.
+
+Each suite prints a `PASS` or `FAIL` line as soon as it finishes, followed by its [logs](../log) and a `●` block per
+failed test. These are plain lines in the normal scrollback, so they reflow when the terminal is resized and stay in the
+shell history after the run.
+
+On a terminal, a small footer under the report shows what is still going:
 
 ```text
- xJet  running · 1 failed · 11 passed · 2 skipped · 1 running · 1 pending in 35 ms
-╭ Tests ──────────────────────────────────────────────────────────────────╮
-│  ⠧ src/fail.spec.ts                                                 35ms │
-│    ✗ broken › fails                                                  1ms │
-│    ⠧ broken › times out                                             16ms │
-│  ✓ src/math.spec.ts                                                  9ms │
-│❯   ✓ math › adds                                                     0ms │
-╰─────────────────────────────────────────────────────────────────────────╯
-╭ Details ────────────────────────────────────────────────────────────────╮
-│math › adds                                                               │
-│passed                                                                    │
-╰─────────────────────────────────────────────────────────────────────────╯
-██████████████████████████████████████████░░░░░░░░░░░░░░░░░░░░░░░░ suites
+ PASS  src/math.spec.ts (9 ms)
+
+ ⠧ src/fail.spec.ts 35 ms › broken › times out
+ ⠧ src/parser.spec.ts 12 ms › parser › reads numbers
+
+ ██████████████░░░░░░ 7/10 suites · 1 failed · 42 passed · 1.20 s
 ```
 
 | Part | Content |
 | --- | --- |
-| Header | The state of the run, the failed, passed, skipped, and running tests, the suites still pending, and the elapsed time. |
-| Tests | Every spec file with its tests under it, added as the worker starts them, with a spinner while they run and their time. |
-| Details | The errors of the selected test or file, or its state when it passed. |
-| Progress | The finished suites out of all of them. |
+| Running | Each running spec file with its time and the test it is on; past six files the rest fold into `… and N more`. |
+| Progress | A bar of the finished suites, red once one fails, then the failed, passed, and skipped tests and the elapsed time. |
 
-The list follows the running tests. The arrows, `j`, `k`, the mouse wheel, Page Up, Page Down, and Home move the selection
-and stop following, and End follows again. The layout adapts to the terminal: from 120 columns the details sit on the right,
-on a normal terminal they sit below the list, and below 22 rows they are hidden.
+The footer never takes over the screen or the keyboard, so it works the same in [watch mode](cli#watch-mode).
+Its lines are cut to the terminal width, it redraws at once when the terminal is resized, and it is erased before the
+summary prints. Pressing Ctrl+C before the end prints `Test run interrupted` and exits with code `130`.
 
-When the run ends, the screen closes and the report prints in the familiar form, so it is what stays in the shell history:
-a `PASS` or `FAIL` line per suite, followed by its [logs](../log) and a `●` block per failed test.
-Pressing `q` or Ctrl+C before the end prints `Test run interrupted` instead and exits with code `130`.
-
-Each failure shows the error, a code frame of the first frame in your code, and the stack. Positions are mapped through
+Each failure shows the test's location on its own line, the error, a syntax-highlighted code frame of the first frame
+in your code (drawn by [xMap](https://remotex-labs.github.io/xMap/), as in xBuild), and the stack. Positions are mapped through
 the source maps to the TypeScript source with [xMap](https://remotex-labs.github.io/xMap/).
 
 The run ends with a summary:
@@ -65,13 +60,12 @@ The run ends with a summary:
 
 The last line is `Ran all test suites.`, or the bail message when [`--bail`](cli#options) stopped the run early.
 
-When the output is not a TTY, such as a pipe or a CI log, there is no screen: each suite prints as it finishes, with its colors.
+When the output is not a TTY, such as a pipe or a CI log, there is no footer: each suite prints as it finishes, with its colors.
 Colors are removed only when the `NO_COLOR` environment variable is set, wherever the output goes.
-The `CI` environment variable also turns the screen off. [`--verbose`](cli#options) lists every test, not only the failures.
+The `CI` environment variable also turns the footer off. [`--verbose`](cli#options) lists every test, not only the failures.
 
 ::: tip 🎨 Terminal output
-The screen, its widgets, and the colors come from [xAnsi](https://remotex-labs.github.io/xAnsi/), the remotex-labs ANSI toolkit.
-Its [test runner guide](https://remotex-labs.github.io/xAnsi/guide/test-runner) walks through the same layout.
+The colors and cursor control come from [xAnsi](https://remotex-labs.github.io/xAnsi/), the remotex-labs ANSI toolkit.
 :::
 
 ## JSON

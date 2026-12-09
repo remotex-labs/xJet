@@ -69,20 +69,20 @@ describe('CoverageModule', () => {
     describe('attach', () => {
         test('should hand the coverage events of the runner to the collector', () => {
             const add = xJet.spyOn(module.collector, 'add').mockReturnValue(undefined);
-            const mapper = <any> {};
+            const files = <any> { '/a.ts': { m: { s: [], f: [], b: [] }, s: [], f: [], b: [] } };
             module.attach();
-            inject(RunnerService).next({ kind: 'coverage', source: 'a.spec.ts', functions: [ 1 ], mapper });
+            inject(RunnerService).next({ kind: 'coverage', source: 'a.spec.ts', files });
             inject(RunnerService).next({ kind: 'suiteStart', source: 'a.spec.ts' });
 
             expect(add).toHaveBeenCalledTimes(1);
-            expect(add).toHaveBeenCalledWith([ 1 ], mapper);
+            expect(add).toHaveBeenCalledWith(files);
         });
 
         test('should listen only once when attached again', () => {
             const add = xJet.spyOn(module.collector, 'add').mockReturnValue(undefined);
             module.attach();
             module.attach();
-            inject(RunnerService).next({ kind: 'coverage', source: 'a.spec.ts', functions: [], mapper: <any> {} });
+            inject(RunnerService).next({ kind: 'coverage', source: 'a.spec.ts', files: {} });
 
             expect(add).toHaveBeenCalledTimes(1);
         });

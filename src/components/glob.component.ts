@@ -10,9 +10,18 @@ import type { GlobOptionsInterface } from '@components/interfaces/glob-component
  */
 
 import { readdirSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
+import { toPosix } from '@remotex-labs/xmap';
 import { Char } from '@constants/char.constant';
 import { RegexElement, RegexCloser } from '@constants/glob.constant';
+
+/**
+ * Converts a path to forward slashes, the form that every pattern is matched against.
+ *
+ * @since 2.0.0
+ */
+
+export { toPosix };
 
 /**
  * Escapes a single character for literal use inside a regular expression.
@@ -644,18 +653,6 @@ export function collectFiles(base: string, globs: Array<string>, options: GlobOp
     return files;
 }
 
-/**
- * Converts a path to forward slashes, the form that every pattern is matched against.
- *
- * @param path - The path
- * @returns The path with `/` separators
- *
- * @since 2.0.0
- */
-
-export function toPosix(path: string): string {
-    return sep === '/' ? path : path.split(sep).join('/');
-}
 
 /**
  * Checks whether a string uses glob syntax.

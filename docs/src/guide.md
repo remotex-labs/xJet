@@ -70,8 +70,8 @@ npx xjet --coverage      # with a coverage report
 npx xjet --watch         # rerun specs when their files change
 ```
 
-On a terminal, xJet draws a full screen with every file and test as it runs, the details of the selected test, and a progress bar.
-When the run ends, the screen closes and a `PASS` or `FAIL` block prints per suite, with its logs and failures, followed by a summary of suites, tests, and time.
+Each suite prints a `PASS` or `FAIL` block as it finishes, with its logs and failures, and the run ends with a summary of suites, tests, and time.
+On a terminal, a small footer under the report shows the running files and a progress bar until the run ends.
 In CI or when the output is not a TTY, the same information is printed as plain lines, with colors; set `NO_COLOR` to remove them.
 
 The process exits with `0` when every suite passed, `1` when a test, a suite, or a coverage threshold failed, or no spec was found,
@@ -85,7 +85,7 @@ and `2` when the run could not start, such as for an unknown flag or a broken co
 | Build | Each spec is bundled with esbuild into `node_modules/.cache/xjet` as CommonJS with an external source map. A bundle is reused until one of its inputs changes. |
 | Run | Up to [`parallel`](configuration/cli#options) suites run at once, each in a fresh worker thread with the real `process`, `console`, and `AbortController`. |
 | Report | Results, logs, and errors stream back to the [reporter](configuration/output); stack traces are mapped to the original sources. |
-| Coverage | When [coverage](configuration/coverage) is on, V8 block coverage from every worker is mapped to sources and merged. |
+| Coverage | When [coverage](configuration/coverage) is on, the counters built into each covered file report from every worker and runner, and are merged. |
 
 A spec that fails to compile is reported as a failed suite on its own, and the other suites still run.
 

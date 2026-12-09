@@ -114,7 +114,7 @@ export class CoverageModule {
     attach(): void {
         this.unsubscribe?.();
         this.unsubscribe = inject(RunnerService).subscribe(event => {
-            if (event.kind === 'coverage') this.collector.add(event.functions, event.mapper);
+            if (event.kind === 'coverage') this.collector.add(event.files);
         });
     }
 

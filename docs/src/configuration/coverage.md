@@ -1,8 +1,10 @@
 # Coverage
 
-xJet collects code coverage from V8 without any external library. Each worker records precise block coverage while its
-suite runs, the host maps it through the bundle's source map back to your TypeScript, and the results of all suites are
-merged. The table, the reporters, the settings, and the thresholds follow Jest, so a Jest setup carries over.
+xJet collects code coverage without any coverage library. With `--coverage`, the build adds small counters to each source
+file that coverage includes, and the code counts its own statements, functions, and branches as the suite runs. The counters
+are plain JavaScript, so coverage works on any engine: local workers and [remote runners](runners) alike. Each suite sends
+its counts back when it ends, and the results of all suites are merged. The table, the reporters, the settings, and the
+thresholds follow Jest, so a Jest setup carries over.
 
 ```bash
 xjet --coverage
@@ -154,18 +156,21 @@ that actually ran. A file that no spec imports is not listed as 0%.
 The helpers that esbuild adds to a bundle, such as module wrappers and export getters, are not counted as functions.
 A coverage run builds without tree shaking, so an exported function that no spec imports still counts, as uncovered, as in Jest.
 Packages loaded from `node_modules` and files outside the project are never reported.
-Coverage is counted per line, so `statements` and `lines` hold the same numbers.
+A line counts as often as the most-run statement that starts on it, and `statements` reports the same numbers as `lines`.
+Branches count each arm on its own: both sides of an `if` (a missing `else` included), of `? :`, and of `&&`, `||`,
+and `??`, and each `case` of a `switch`. Error locations stay exact with coverage on, since the counters carry their own
+source map back to your code.
 
 When nothing was collected, xJet prints why and writes no report files rather than empty ones:
 
 | Note | Cause |
 | --- | --- |
-| `Coverage was not collected: ... these suites ran on remote runners.` | The run used [remote runners](runners); coverage comes from V8 in local workers only. |
 | `Coverage was not collected: no source file that the specs import matches ...` | `include` or `collectCoverageFrom` matches none of the imported files. |
 
-::: info 🗺️ Source maps
-The mapping from the bundled script back to each source file is done with
-[xMap](https://remotex-labs.github.io/xMap/), the same library that maps stack traces.
+::: info 🗺️ How the counters are added
+The source is parsed with [oxc](https://oxc.rs/docs/guide/usage/parser), a native parser, and each counter keeps the line and column it counts, so reading
+the results needs no source map. The source map of the counters is encoded with [xMap](https://remotex-labs.github.io/xMap/),
+the same library that maps stack traces.
 :::
 
 ## See also

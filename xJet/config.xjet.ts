@@ -10,7 +10,7 @@ import type { xJetConfig } from '../src/index';
 
 export default {
     build: {
-        external: [ 'esbuild' ],
+        external: [ 'esbuild', 'oxc-parser' ],
         define: {
             __VERSION: JSON.stringify('0.0.0-spec')
         }

@@ -176,13 +176,12 @@ export class RunnerService extends Subject<RunnerEventType> {
      * Builds the options that the runtime of a suite receives.
      *
      * @param suite - The built suite
-     * @param coverage - Whether to collect coverage
      * @returns The options
      *
      * @since 2.0.0
      */
 
-    private options(suite: BuiltSuiteInterface, coverage: boolean): WorkerOptionsInterface {
+    private options(suite: BuiltSuiteInterface): WorkerOptionsInterface {
         const config = this.config.getValue();
 
         return {
@@ -194,7 +193,7 @@ export class RunnerService extends Subject<RunnerEventType> {
             exact: config.exact,
             seed: config.seed,
             mocks: { clear: config.clearMocks, reset: config.resetMocks, restore: config.restoreMocks },
-            coverage
+            coverage: config.coverage.enabled
         };
     }
 
@@ -254,7 +253,7 @@ export class RunnerService extends Subject<RunnerEventType> {
                     }
                     case 'done':
                         result.duration = event.duration;
-                        if (event.coverage) this.next({ kind: 'coverage', source, functions: event.coverage, mapper: resolver });
+                        if (event.coverage) this.next({ kind: 'coverage', source, files: event.coverage, runner: name });
                         break;
                 }
             },
@@ -282,7 +281,7 @@ export class RunnerService extends Subject<RunnerEventType> {
         const session = this.session(suite);
         if (suite.error) return Promise.resolve(session.finish([ suite.error ]));
 
-        const workerData = this.options(suite, this.config.getValue(config => config.coverage.enabled));
+        const workerData = this.options(suite);
 
         return new Promise(done => {
             const worker = new Worker(new URL('./worker.js', import.meta.url), { workerData, stdout: false, stderr: false });
@@ -359,7 +358,7 @@ export class RunnerService extends Subject<RunnerEventType> {
         this.runtime ??= readFileSync(new URL('./remote.js', import.meta.url), 'utf8');
         // One line of options, then the runtime, so the spec starts after a known number of lines
         const offset = this.runtime.split('\n').length + 1;
-        const options = { ...this.options(suite, false), offset };
+        const options = { ...this.options(suite), offset };
         const payload = `var __xJetRemote = ${ JSON.stringify({ suite: id, options }) };\n${ this.runtime }\n${ readFileSync(suite.script, 'utf8') }\n;__xJetRemote.run();\n`;
         const session = this.session(suite, runner, offset);
         const timeout = runner.dispatchTimeout ?? -1;

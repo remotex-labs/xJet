@@ -1,4 +1,10 @@
 /**
+ * Type-only imports erased during TypeScript compilation.
+ */
+
+import type { CoverageCountsInterface } from '@coverage/services/interfaces/collector-service.interface';
+
+/**
  * The result of one test.
  *
  * @since 2.0.0
@@ -251,12 +257,12 @@ export interface SuiteEndEventInterface {
     errors: Array<ErrorPayloadInterface>;
 
     /**
-     * The raw V8 coverage of the suite script, when coverage is on.
+     * The coverage counters of each instrumented file the suite loaded, by path, when coverage is on.
      *
      * @since 2.0.0
      */
 
-    coverage?: Array<unknown>;
+    coverage?: Record<string, CoverageCountsInterface>;
 }
 
 /**
@@ -352,7 +358,7 @@ export interface WorkerOptionsInterface {
     mocks: { clear: boolean; reset: boolean; restore: boolean };
 
     /**
-     * Whether to collect V8 coverage.
+     * Whether the suite was built with coverage counters, which the runtime sends back when it ends.
      *
      * @since 2.0.0
      */

@@ -12,6 +12,7 @@ import type { ConfigInterface, CoverageReporterEntryType, JestCoverageOptionsInt
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 import { Injectable } from '@remotex-labs/xinject';
+import { banner } from '@components/banner.component';
 import { ArgsDefaultOptions, ArgsUsageExamples } from '@argv/constants/argv.constant';
 
 /**
@@ -79,7 +80,10 @@ export class ArgvModule {
      */
 
     enhancedParse(argv: Array<string>): ArgumentsInterface {
-        const parser = yargs(hideBin(argv)).locale('en');
+        const args = hideBin(argv);
+        if (args.includes('--help') || args.includes('-h')) process.stdout.write(banner());
+
+        const parser = yargs(args).locale('en');
         parser
             .usage('Usage: xJet [paths..] [options]')
             .command('* [paths..]', 'Spec files, folders, or globs to run', command => command.positional('paths', {

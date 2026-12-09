@@ -16,6 +16,7 @@ import { inject } from '@remotex-labs/xinject';
 import { WatchModule } from '@watch/watch.module';
 import { strip, xterm } from '@remotex-labs/xansi';
 import { discover } from '@providers/specs.provider';
+import { banner } from '@components/banner.component';
 import { ReportsModule } from '@reports/reports.module';
 import { RunnerService } from '@services/runner.service';
 import { CoverageModule } from '@coverage/coverage.module';
@@ -69,9 +70,7 @@ async function runOnce(specs: Array<string>): Promise<RunResultInterface> {
     await reports.end(summary);
 
     let passed = summary.failedSuites === 0;
-    if (config.coverage.enabled && config.testRunners?.length) {
-        report(xterm.yellow('Coverage was not collected: it comes from V8 in local workers, and these suites ran on remote runners.'));
-    } else if (config.coverage.enabled && coverage.collector.files.size === 0) {
+    if (config.coverage.enabled && coverage.collector.files.size === 0) {
         report(xterm.yellow('Coverage was not collected: no source file that the specs import matches coverage.include (collectCoverageFrom).'));
     } else if (config.coverage.enabled) {
         const stream = config.reporter === 'default' ? process.stdout : process.stderr;
@@ -112,6 +111,7 @@ async function main(): Promise<void> {
         return;
     }
 
+    if (config.reporter === 'default') print(banner());
     await inject(ReportsModule).load();
     if (config.coverage.enabled) inject(CoverageModule).attach();
 

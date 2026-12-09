@@ -14,6 +14,8 @@ import type { LogEntryInterface, SuiteResultInterface, SummaryInterface, TestRes
 import { strip, xterm } from '@remotex-labs/xansi';
 import { dirname, relative, resolve } from 'node:path';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { formatErrorCode } from '@remotex-labs/xmap/formatter.component';
+import { highlightCode } from '@remotex-labs/xmap/highlighter.component';
 
 /**
  * Returns the mark of a test status.
@@ -91,7 +93,10 @@ export function where(frame: FrameInterface): string {
 }
 
 /**
- * Formats the source lines around a frame, with the failing column marked.
+ * Formats the source lines around a frame, syntax highlighted, with the failing line and column marked.
+ *
+ * @remarks
+ * The highlighting and the gutter come from xMap, the same frame xBuild prints for its errors.
  *
  * @param frame - The frame
  * @returns The snippet, or an empty string when the file cannot be read
@@ -102,7 +107,7 @@ export function where(frame: FrameInterface): string {
 export function codeFrame(frame: FrameInterface): string {
     if (!sources.has(frame.file)) {
         try {
-            sources.set(frame.file, readFileSync(frame.file, 'utf8').split(/\r?\n/));
+            sources.set(frame.file, readFileSync(frame.file, 'utf8').replace(/\t/g, '    ').split(/\r?\n/));
         } catch {
             sources.set(frame.file, undefined);
         }
@@ -111,24 +116,10 @@ export function codeFrame(frame: FrameInterface): string {
     const lines = sources.get(frame.file);
     if (!lines || !lines[frame.line - 1]) return '';
 
-    const first = Math.max(1, frame.line - 2);
-    const last = Math.min(lines.length, frame.line + 2);
-    const gutter = String(last).length;
-    const out: Array<string> = [];
+    const startLine = Math.max(1, frame.line - 2);
+    const code = highlightCode(lines.slice(startLine - 1, frame.line + 2).join('\n'));
 
-    for (let line = first; line <= last; line++) {
-        const number = String(line).padStart(gutter);
-        const text = lines[line - 1].replace(/\t/g, '    ');
-        if (line !== frame.line) {
-            out.push(xterm.gray(`   ${ number } | ${ text }`));
-            continue;
-        }
-
-        out.push(`${ xterm.red('>') }  ${ number } ${ xterm.gray('|') } ${ text }`);
-        out.push(`   ${ ' '.repeat(gutter) } ${ xterm.gray('|') } ${ ' '.repeat(Math.max(0, frame.column - 1)) }${ xterm.red('^') }`);
-    }
-
-    return out.join('\n');
+    return formatErrorCode({ code, line: frame.line, column: frame.column, startLine }, { color: xterm.red });
 }
 
 /**
@@ -202,8 +193,9 @@ export function formatSuite(result: SuiteResultInterface, verbose: boolean): str
     for (const entry of result.logs) lines.push(formatLog(entry));
     for (const test of result.tests) {
         if (test.status === 'failed') {
-            const at = test.location ? xterm.gray(` (${ where(test.location) })`) : '';
-            lines.push('', `  ${ xterm.red.bold(`● ${ fullName(test) }`) }${ at }`, '');
+            lines.push('', `  ${ xterm.red.bold(`● ${ fullName(test) }`) }`);
+            if (test.location) lines.push(`    ${ xterm.gray(where(test.location)) }`);
+            lines.push('');
             for (const error of test.errors) lines.push(formatError(error), '');
         } else if (verbose) {
             lines.push(`  ${ mark(test.status) } ${ fullName(test) } ${ xterm.gray(duration(test.duration)) }`);

@@ -2,7 +2,6 @@
  * Type-only imports erased during TypeScript compilation.
  */
 
-import type { Box } from '@remotex-labs/xansi';
 import type { ConfigInterface } from '@interfaces/configuration.interface';
 import type { ReporterInterface } from '@reports/interfaces/reports-module.interface';
 import type { SuiteResultInterface, SummaryInterface, TestResultInterface } from '@services/interfaces/runner-service.interface';
@@ -11,25 +10,63 @@ import type { SuiteResultInterface, SummaryInterface, TestResultInterface } from
  * Imports
  */
 
-import { Live } from '@reports/components/live.component';
-import { Results } from '@reports/components/results.component';
-import { column, Progress, row, Screen, strip, xterm } from '@remotex-labs/xansi';
-import { duration, formatError, formatSuite, formatSummary, fullName, short } from '@reports/components/format.component';
+import { cursor, erase, strip, width, xterm } from '@remotex-labs/xansi';
+import { duration, formatSuite, formatSummary, short } from '@reports/components/format.component';
+
+/**
+ * The frames of the spinner of a running suite.
+ *
+ * @since 2.0.0
+ */
+
+const SPINNER = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';
+
+/**
+ * How many running suites the footer lists before it folds the rest into one line.
+ *
+ * @since 2.0.0
+ */
+
+const MAX_RUNNING = 6;
+
+/**
+ * Matches one escape sequence at the start of a string.
+ *
+ * @since 2.0.0
+ */
+
+const ESCAPE = /^\x1b\[[0-9;?]*[ -/]*[@-~]/;
+
+/**
+ * A suite while it runs.
+ *
+ * @since 2.0.0
+ */
+
+interface RunningInterface {
+    source: string;
+    runner?: string;
+    start: number;
+    tests: number;
+    failed: number;
+    current?: string;
+}
 
 /**
  * The terminal reporter.
  *
  * @remarks
- * On a TTY outside CI, the run draws on a full screen built with `@remotex-labs/xansi`:
- * a header with the counts, a `Tests` list of every file and test as it runs, a `Details` pane
- * with the failure of the selected row, and a progress bar of the suites.
- * The list follows the running tests until a navigation key scrolls it, and End follows again.
- * The layout adapts to the terminal: details on the right from 120 columns, below on a normal terminal,
- * and hidden below 22 rows.
- * When the run ends, the screen closes and the `PASS` / `FAIL` report prints, so the report is what stays
- * in the shell history; Ctrl+C or `q` before the end prints one line and exits with 130.
+ * Each suite prints its `PASS` / `FAIL` block as soon as it finishes, as plain lines in the normal scrollback,
+ * so the report reflows like any other output when the terminal is resized and stays in the shell history.
  *
- * Anywhere else, such as CI or a pipe, each suite prints as it finishes, with its colors.
+ * On a TTY outside CI, a small footer under those lines shows the suites that are running, a progress bar,
+ * the counts so far, and the elapsed time.
+ * The footer never takes over the screen or the keyboard, so it lives alongside watch mode,
+ * and it is erased before the summary prints, leaving only the report behind.
+ * Every footer line is cut to the terminal width, and a resize erases the old footer by its reflowed height,
+ * so no stale frame is left on screen.
+ *
+ * Anywhere else, such as CI or a pipe, there is no footer.
  * Colors are removed only when `NO_COLOR` is set, wherever the output goes.
  *
  * @since 1.0.0
@@ -37,7 +74,7 @@ import { duration, formatError, formatSuite, formatSummary, fullName, short } fr
 
 export class DefaultReporter implements ReporterInterface {
     /**
-     * Whether the run draws on a screen, and whether the output keeps its colors.
+     * Whether the run draws a live footer, and whether the output keeps its colors.
      *
      * @since 2.0.0
      */
@@ -46,43 +83,42 @@ export class DefaultReporter implements ReporterInterface {
     private readonly color: boolean;
 
     /**
-     * The screen of the run, while it is open.
+     * The running suites, by group.
      *
      * @since 2.0.0
      */
 
-    private screen?: Screen;
+    private readonly running = new Map<string, RunningInterface>();
 
     /**
-     * The widgets of the screen.
+     * The footer lines on screen.
      *
      * @since 2.0.0
      */
 
-    private results = new Results();
-    private readonly bar = new Progress();
-    private details?: Box;
-    private body?: Box;
+    private drawn: Array<string> = [];
 
     /**
-     * The finished suites, printed when the screen closes.
+     * Redraws the footer while the run goes.
      *
      * @since 2.0.0
      */
 
-    private completed: Array<SuiteResultInterface> = [];
+    private timer?: NodeJS.Timeout;
 
     /**
-     * The number of suites, the finished and failed ones, the start of the run, and whether it finished.
+     * The counts of the run so far.
      *
      * @since 2.0.0
      */
 
     private total = 0;
     private done = 0;
+    private failedSuites = 0;
+    private passed = 0;
     private failed = 0;
+    private skipped = 0;
     private started = Date.now();
-    private finished = false;
 
     /**
      * Creates the reporter.
@@ -99,7 +135,7 @@ export class DefaultReporter implements ReporterInterface {
     }
 
     /**
-     * Opens the screen for a run.
+     * Resets the counts and starts the footer.
      *
      * @param sources - The spec files of the run
      *
@@ -107,19 +143,23 @@ export class DefaultReporter implements ReporterInterface {
      */
 
     start(sources: Array<string>): void {
-        Object.assign(this, { total: sources.length, done: 0, failed: 0, started: Date.now(), finished: false, completed: [] });
-        this.results = new Results();
-        this.results.label = (key: string): string => {
-            const [ source, runner ] = key.split('\0');
+        Object.assign(this, { total: sources.length, done: 0, failedSuites: 0, passed: 0, failed: 0, skipped: 0, started: Date.now() });
+        this.running.clear();
+        this.drawn = [];
+        if (!this.live) return;
 
-            return runner ? `${ short(source) } ${ xterm.cyan(`[${ runner }]`) }` : short(source);
-        };
-        this.bar.set({ value: 0, total: sources.length, label: 'suites' });
-        if (this.live) this.open();
+        this.stop();
+        this.stream.write(cursor.hide());
+        this.timer = setInterval(() => this.redraw(), 80);
+        this.timer.unref?.();
+        this.stream.on?.('resize', this.resize);
+        process.once('exit', this.restore);
+        process.once('SIGINT', this.interrupt);
+        this.redraw();
     }
 
     /**
-     * Adds a starting suite to the list.
+     * Adds a starting suite to the footer.
      *
      * @param source - The spec file
      * @param runner - The remote runner of the suite
@@ -128,11 +168,11 @@ export class DefaultReporter implements ReporterInterface {
      */
 
     suiteStart(source: string, runner?: string): void {
-        this.results.file(group(source, runner));
+        this.running.set(group(source, runner), { source, runner, start: Date.now(), tests: 0, failed: 0 });
     }
 
     /**
-     * Adds a starting test to the list.
+     * Shows the test a suite is on.
      *
      * @param source - The spec file
      * @param path - The describes around the test
@@ -143,11 +183,12 @@ export class DefaultReporter implements ReporterInterface {
      */
 
     testStart(source: string, path: Array<string>, name: string, runner?: string): void {
-        this.results.start(group(source, runner), [ ...path, name ].join(' › '));
+        const suite = this.running.get(group(source, runner));
+        if (suite) suite.current = [ ...path, name ].join(' › ');
     }
 
     /**
-     * Sets the result of a test in the list.
+     * Counts a finished test.
      *
      * @param source - The spec file
      * @param test - The test result
@@ -157,11 +198,19 @@ export class DefaultReporter implements ReporterInterface {
      */
 
     testEnd(source: string, test: TestResultInterface, runner?: string): void {
-        this.results.end(group(source, runner), fullName(test), test.status, test.errors, test.duration);
+        const suite = this.running.get(group(source, runner));
+        if (suite) {
+            suite.tests++;
+            if (test.status === 'failed') suite.failed++;
+        }
+
+        if (test.status === 'passed') this.passed++;
+        else if (test.status === 'failed') this.failed++;
+        else this.skipped++;
     }
 
     /**
-     * Records a finished suite, printing it at once when there is no screen.
+     * Prints a finished suite above the footer.
      *
      * @param result - The suite result
      *
@@ -170,15 +219,13 @@ export class DefaultReporter implements ReporterInterface {
 
     suiteEnd(result: SuiteResultInterface): void {
         this.done++;
-        if (result.failed) this.failed++;
-        this.completed.push(result);
-        this.results.done(group(result.source, result.runner), result.failed, result.errors, result.duration);
-        this.bar.set({ value: this.done });
-        if (!this.screen) this.print(`${ formatSuite(result, this.config.verbose) }\n`);
+        if (result.failed) this.failedSuites++;
+        this.running.delete(group(result.source, result.runner));
+        this.write(`${ formatSuite(result, this.config.verbose) }\n`);
     }
 
     /**
-     * Closes the screen and prints the report and the summary.
+     * Erases the footer and prints the summary.
      *
      * @param summary - The summary of the run
      *
@@ -186,119 +233,195 @@ export class DefaultReporter implements ReporterInterface {
      */
 
     end(summary: SummaryInterface): void {
-        this.finished = true;
-        if (this.screen) {
-            this.screen.close();
-            this.screen = undefined;
-            this.print(this.completed.map(result => `${ formatSuite(result, this.config.verbose) }\n`).join(''));
-        }
-
-        this.print(`\n${ formatSummary(summary) }\n`);
+        this.write(`\n${ formatSummary(summary) }\n`, false);
+        this.stop();
     }
 
     /**
-     * Builds the screen and its layout.
+     * Stops the footer and gives the cursor back.
      *
      * @since 2.0.0
      */
 
-    private open(): void {
-        const header = new Live(() => this.header()).set({ height: 1 });
-        const tests = column(this.results).set({ border: 'round', title: 'Tests', grow: 1 });
-        this.details = column(new Live(() => this.detail())).set({ border: 'round', title: 'Details' });
-        this.body = row(tests, this.details).set({ grow: 1 });
-
-        const screen = new Screen(column(header, this.body, this.bar), { mouse: true, output: this.stream });
-        screen.on('resize', ({ columns, rows }) => this.fit(columns, rows));
-        screen.on('key', ({ key, used }) => {
-            if (!used && key.name === 'q') screen.close();
-        });
-
-        screen.on('exit', () => {
-            if (this.finished) return;
-            this.stream.write(`${ xterm.yellow('Test run interrupted') }\n`);
-            process.exit(130);
-        });
-
-        this.fit(this.stream.columns || 80, this.stream.rows || 24);
-        screen.focus(this.results);
-        this.screen = screen;
+    private stop(): void {
+        if (this.timer) clearInterval(this.timer);
+        this.timer = undefined;
+        this.stream.off?.('resize', this.resize);
+        process.off('exit', this.restore);
+        process.off('SIGINT', this.interrupt);
+        if (this.live) this.stream.write(cursor.show());
     }
 
     /**
-     * Arranges the panes for the terminal size.
-     *
-     * @param columns - The terminal width
-     * @param rows - The terminal height
+     * Erases the footer and shows the cursor when the process leaves mid-run.
      *
      * @since 2.0.0
      */
 
-    private fit(columns: number, rows: number): void {
-        if (columns >= 120) {
-            this.body?.set({ direction: 'row' });
-            this.details?.set({ width: 50, height: undefined });
-        } else {
-            this.body?.set({ direction: 'column' });
-            this.details?.set({ width: undefined, height: rows < 22 ? 0 : 8 });
-        }
-    }
+    private readonly restore = (): void => {
+        this.stream.write(this.clear() + cursor.show());
+    };
 
     /**
-     * Renders the header line: the state of the run, the counts, and the elapsed time.
-     *
-     * @returns The header
+     * Ends the run on Ctrl+C with the code a shell expects.
      *
      * @since 2.0.0
      */
 
-    private header(): string {
-        const { counts } = this.results;
-        const parts = [
-            this.finished ? 'done' : 'running',
-            counts.failed && xterm.red(`${ counts.failed } failed`),
-            xterm.green(`${ counts.passed } passed`),
-            counts.skipped + counts.todo && xterm.yellow(`${ counts.skipped + counts.todo } skipped`),
-            counts.running && xterm.cyan(`${ counts.running } running`),
-            this.total - this.done && xterm.gray(`${ this.total - this.done } pending`)
-        ].filter(Boolean);
-
-        return `${ xterm.inverse.bold(' xJet ') } ${ parts.join(xterm.gray(' · ')) } ${ xterm.gray(`in ${ duration(Date.now() - this.started) }`) }`;
-    }
+    private readonly interrupt = (): void => {
+        this.stream.write(`${ this.clear() }${ cursor.show() }${ xterm.yellow('Test run interrupted') }\n`);
+        process.exit(130);
+    };
 
     /**
-     * Renders the details of the selected row: its errors, or its state.
-     *
-     * @returns The details text
+     * Redraws the footer at once for the new width.
      *
      * @since 2.0.0
      */
 
-    private detail(): string {
-        const selected = this.results.selected;
-        if (!selected) return xterm.gray('Select a test to see its details.');
-
-        const title = xterm.bold(selected.name ?? this.results.label(selected.source));
-        if (!selected.errors.length) return `${ title }\n${ xterm.gray(selected.state) }`;
-
-        return [ title, '', ...selected.errors.map(error => formatError(error, '')) ].join('\n');
-    }
+    private readonly resize = (): void => {
+        this.redraw();
+    };
 
     /**
-     * Writes text, without colors when `NO_COLOR` is set.
+     * Writes text above the footer, and draws the footer again under it while the run goes.
      *
      * @param text - The text
+     * @param footer - Whether to draw the footer again
      *
      * @since 2.0.0
      */
 
-    private print(text: string): void {
-        this.stream.write(this.color ? text : strip(text));
+    private write(text: string, footer = true): void {
+        const body = this.color ? text : strip(text);
+        if (!this.live) return void this.stream.write(body);
+
+        const erase = this.clear();
+        this.stream.write(erase + body + this.paint(footer ? this.footer() : []));
+    }
+
+    /**
+     * Replaces the footer on screen with a fresh one.
+     *
+     * @since 2.0.0
+     */
+
+    private redraw(): void {
+        const erase = this.clear();
+        this.stream.write(erase + this.paint(this.footer()));
+    }
+
+    /**
+     * Returns the sequence that erases the footer on screen.
+     *
+     * @remarks
+     * The height is measured at the current width, since a terminal that reflows on resize
+     * wraps the old lines to it.
+     *
+     * @returns The escape sequence, empty when there is no footer
+     *
+     * @since 2.0.0
+     */
+
+    private clear(): string {
+        if (!this.drawn.length) return '';
+
+        const columns = this.columns();
+        const height = this.drawn.reduce((rows, line) => rows + Math.max(1, Math.ceil(width(line) / columns)), 0);
+        this.drawn = [];
+
+        return `\r${ height > 1 ? cursor.up(height - 1) : '' }${ erase.below() }`;
+    }
+
+    /**
+     * Joins the footer lines for the screen, each cut to the terminal width so none wraps.
+     *
+     * @remarks
+     * The cut lines are what {@link DefaultReporter.clear} measures next, so the erase matches the rows on screen exactly.
+     *
+     * @param lines - The footer lines
+     * @returns The text, without a final newline so the cursor stays on the footer
+     *
+     * @since 2.0.0
+     */
+
+    private paint(lines: Array<string>): string {
+        const columns = this.columns() - 1;
+        this.drawn = lines.map(line => cut(line, columns));
+        const text = this.drawn.join('\n');
+
+        return this.color ? text : strip(text);
+    }
+
+    /**
+     * Renders the footer: a blank line, the running suites, and the progress line.
+     *
+     * @returns The lines
+     *
+     * @since 2.0.0
+     */
+
+    private footer(): Array<string> {
+        const now = Date.now();
+        const frame = SPINNER[(now / 80 | 0) % SPINNER.length];
+        const lines = [ '' ];
+
+        const running = [ ...this.running.values() ];
+        for (const suite of running.slice(0, MAX_RUNNING)) {
+            const runner = suite.runner ? ` ${ xterm.cyan(`[${ suite.runner }]`) }` : '';
+            const time = xterm.gray(duration(now - suite.start));
+            const current = suite.current ? xterm.darkGray(` › ${ suite.current }`) : '';
+            lines.push(` ${ xterm.yellow(frame) } ${ short(suite.source) }${ runner } ${ time }${ current }`);
+        }
+
+        if (running.length > MAX_RUNNING) lines.push(xterm.gray(`   … and ${ running.length - MAX_RUNNING } more`));
+        if (running.length) lines.push('');
+
+        lines.push(this.progress(now));
+
+        return lines;
+    }
+
+    /**
+     * Renders the progress line: a bar of the suites, the test counts, and the elapsed time.
+     *
+     * @param now - The current time
+     * @returns The line
+     *
+     * @since 2.0.0
+     */
+
+    private progress(now: number): string {
+        const size = Math.max(10, Math.min(30, this.columns() - 60));
+        const filled = this.total ? Math.round(size * this.done / this.total) : 0;
+        const tint = this.failedSuites ? xterm.red : xterm.green;
+        const bar = tint('█'.repeat(filled)) + xterm.darkGray('░'.repeat(size - filled));
+
+        const counts = [
+            this.failed && xterm.red(`${ this.failed } failed`),
+            this.passed && xterm.green(`${ this.passed } passed`),
+            this.skipped && xterm.yellow(`${ this.skipped } skipped`)
+        ].filter(Boolean);
+        const parts = [ `${ this.done }/${ this.total } suites`, ...counts, xterm.gray(duration(now - this.started)) ];
+
+        return ` ${ bar } ${ parts.join(xterm.gray(' · ')) }`;
+    }
+
+    /**
+     * Returns the terminal width.
+     *
+     * @returns The columns, `80` when unknown
+     *
+     * @since 2.0.0
+     */
+
+    private columns(): number {
+        return Math.max(20, this.stream.columns || 80);
     }
 }
 
 /**
- * Returns the group of a suite in the live list: its file, and its runner in a remote run.
+ * Returns the group of a suite: its file, and its runner in a remote run.
  *
  * @param source - The spec file
  * @param runner - The remote runner
@@ -309,4 +432,38 @@ export class DefaultReporter implements ReporterInterface {
 
 function group(source: string, runner?: string): string {
     return runner ? `${ source }\0${ runner }` : source;
+}
+
+/**
+ * Cuts a line to a width, keeping its escape sequences and resetting the style when it cuts.
+ *
+ * @param line - The line, which may hold escape sequences
+ * @param columns - The widest the line may be
+ * @returns The line, cut with `…` when it was wider
+ *
+ * @since 2.0.0
+ */
+
+export function cut(line: string, columns: number): string {
+    if (width(line) <= columns) return line;
+
+    let out = '';
+    let used = 0;
+    for (let index = 0; index < line.length;) {
+        const escape = ESCAPE.exec(line.slice(index));
+        if (escape) {
+            out += escape[0];
+            index += escape[0].length;
+            continue;
+        }
+
+        const char = String.fromCodePoint(line.codePointAt(index)!);
+        const size = width(char);
+        if (used + size > columns - 1) break;
+        out += char;
+        used += size;
+        index += char.length;
+    }
+
+    return `${ out }\x1b[0m…`;
 }

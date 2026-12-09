@@ -2,8 +2,8 @@
  * Type-only imports erased during TypeScript compilation.
  */
 
-import type { SourceMapper } from '@providers/stack.provider';
 import type { LogLevelType, TestStatusType } from '@interfaces/events.interface';
+import type { CoverageCountsInterface } from '@coverage/services/interfaces/collector-service.interface';
 import type { FrameInterface, ResolvedErrorInterface } from '@providers/interfaces/stack-provider.interface';
 
 /**
@@ -231,7 +231,7 @@ export interface SummaryInterface {
  * - `testStart` - a test of a suite starts.
  * - `testEnd` - a test ends, with its result.
  * - `log` - a suite logged a line at or above the configured level.
- * - `coverage` - a suite ended with V8 coverage, and the mapper that maps it to the sources.
+ * - `coverage` - a suite ended with the coverage counters of the files it loaded, from a local worker or a remote runner.
  * - `suiteEnd` - a suite ends, with its result.
  *
  * In a remote run, every suite event carries the name of its runner.
@@ -245,5 +245,5 @@ export type RunnerEventType =
     | { kind: 'testStart'; source: string; path: Array<string>; name: string; runner?: string }
     | { kind: 'testEnd'; source: string; test: TestResultInterface; runner?: string }
     | { kind: 'log'; source: string; entry: LogEntryInterface; runner?: string }
-    | { kind: 'coverage'; source: string; functions: Array<unknown>; mapper: SourceMapper }
+    | { kind: 'coverage'; source: string; files: Record<string, CoverageCountsInterface>; runner?: string }
     | { kind: 'suiteEnd'; result: SuiteResultInterface };

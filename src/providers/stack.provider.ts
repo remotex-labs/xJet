@@ -12,15 +12,8 @@ import type { FrameInterface, ResolvedErrorInterface } from '@providers/interfac
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { Bias, decodeVLQ, SourceService } from '@remotex-labs/xmap';
-
-/**
- * Matches one V8 frame: `at fn (file:line:column)` or `at file:line:column`.
- *
- * @since 2.0.0
- */
-
-const FRAME = /^\s*at (?:async )?(?:(.+?) \()?(.+?):(\d+):(\d+)\)?$/;
+import { Bias, SourceService } from '@remotex-labs/xmap';
+import { parseErrorStack } from '@remotex-labs/xmap/parser.component';
 
 /**
  * The folder of the xJet scripts, whose frames are hidden unless verbose.
@@ -49,12 +42,12 @@ export class SourceMapper {
     private map?: SourceService | null;
 
     /**
-     * The raw source map, kept for {@link SourceMapper.segments}.
+     * The raw source map, whose `sources` name the files of each position.
      *
      * @since 2.0.0
      */
 
-    private raw?: { sources: Array<string>; mappings: string };
+    private raw?: { sources: Array<string> };
 
     /**
      * Creates a mapper for one bundled suite.
@@ -90,43 +83,6 @@ export class SourceMapper {
     }
 
     /**
-     * Calls a function for every mapping of the bundled script, in generated order.
-     *
-     * @param each - Receives the 0-based generated line and column, then the source path, its 1-based line, and its 1-based column
-     *
-     * @remarks
-     * Coverage walks every mapping once, so it decodes the VLQ string directly instead of looking up positions one by one.
-     *
-     * @since 2.0.0
-     */
-
-    segments(each: (line: number, column: number, source: string, sourceLine: number, sourceColumn: number) => void): void {
-        if (!this.load() || !this.raw) return;
-
-        const folder = dirname(this.script);
-        const sources = this.raw.sources.map(source => resolve(folder, source));
-        let sourceIndex = 0;
-        let sourceLine = 0;
-        let sourceColumn = 0;
-
-        this.raw.mappings.split(';').forEach((text, line) => {
-            let column = 0;
-            if (!text) return;
-
-            for (const segment of text.split(',')) {
-                const values = decodeVLQ(segment);
-                column += values[0];
-                if (values.length < 4) continue;
-
-                sourceIndex += values[1];
-                sourceLine += values[2];
-                sourceColumn += values[3];
-                each(line, column, sources[sourceIndex], sourceLine + 1, sourceColumn + 1);
-            }
-        });
-    }
-
-    /**
      * Maps an error that the worker reported.
      *
      * @param error - The error payload
@@ -141,16 +97,11 @@ export class SourceMapper {
 
     resolve(error: ErrorPayloadInterface): ResolvedErrorInterface {
         const frames: Array<FrameInterface> = [];
-        for (const line of (error.stack ?? '').split('\n')) {
-            const match = FRAME.exec(line);
-            if (!match) continue;
+        for (const { functionName = '', fileName: file, line, column } of parseErrorStack(error.stack ?? '').stack) {
+            if (!file || line === undefined || column === undefined) continue;
 
-            const [ , fn = '', path, row, column ] = match;
-            const file = path.startsWith('file://') ? fileURLToPath(path) : path;
-
-            const frame = file === this.script
-                ? this.position({ line: +row, column: +column })
-                : { fn, file, line: +row, column: +column };
+            const fn = functionName.replace(/^async /, '');
+            const frame = file === this.script ? this.position({ line, column }) : { fn, file, line, column };
 
             if (!frame) continue;
             if (!frame.fn && fn !== 'Object.<anonymous>') frame.fn = fn;

@@ -20,7 +20,7 @@ TypeScript source.
 - **Isolated and parallel**: one fresh `worker_threads` worker per spec file, with real Node.js globals.
 - **Mocks that reach**: mock a binding, a whole module by id, a property, a global, or an environment variable.
 - **Remote runners**: run the same suites on a sandbox server, container, or device, with every result mapped back to your source.
-- **Built-in coverage**: V8 coverage mapped to TypeScript lines, functions, and branches, with thresholds.
+- **Built-in coverage**: lines, functions, and branches of your TypeScript, with thresholds, on any engine, remote runners included.
 - **Readable output**: a live terminal view, code frames mapped to TypeScript, and JSON, JUnit, or custom reporters.
 - **Fake timers**: `setTimeout`, `setInterval`, and `Date.now` under your control, plus `waitFor` and `flushPromises`.
 
@@ -107,7 +107,7 @@ export default {
 
 ## Coverage
 
-`--coverage` collects V8 coverage in every worker, maps it through the source maps to your TypeScript, and prints a
+`--coverage` adds counters to your source as it builds, so coverage works on every runner, local or remote, and prints a
 table of line, function, and branch percentages with the uncovered lines. Like Jest, it writes `coverage-final.json`,
 `lcov.info`, and `clover.xml` to `coverage/`, so WebStorm and CI services read it, and thresholds fail the run when coverage
 drops. No external coverage library is needed.

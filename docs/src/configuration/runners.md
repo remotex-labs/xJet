@@ -170,9 +170,14 @@ tests start, such as a throw at the top level of a spec, which then fails that s
 
 ::: warning 🧱 What the sandbox provides is all the suite sees
 A VM context has only the globals you pass in. Give it what the code under test needs, such as `process.env` or
-`TextEncoder`. Coverage is collected only for local runs, and an error that a test leaves running after its suite
-ended cannot be traced back to it on the server.
+`TextEncoder`. An error that a test leaves running after its suite ended cannot be traced back to it on the server.
 :::
+
+## Coverage
+
+`--coverage` works with runners too. The counters are built into the suite script as plain JavaScript on `globalThis`,
+so the runner needs nothing extra: each suite sends its counts back with its last event, and they merge with the
+others into one report. A suite that runs on several runners counts once per runner.
 
 ## Helpers
 

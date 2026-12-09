@@ -13,6 +13,7 @@ import type { RunResultInterface, WatchHandlersInterface } from '@watch/interfac
 import { relative, resolve } from 'node:path';
 import { emitKeypressEvents } from 'node:readline';
 import { discover } from '@providers/specs.provider';
+import { banner } from '@components/banner.component';
 import { WatchService } from '@services/watch.service';
 import { ReportsModule } from '@reports/reports.module';
 import { Injectable, inject } from '@remotex-labs/xinject';
@@ -177,6 +178,7 @@ export class WatchModule {
         if (specs.length === 0) return this.print(xterm.yellow('\nNo spec to run.\n'));
 
         this.clear();
+        if (this.config.getValue(config => config.reporter) === 'default') this.print(banner());
         this.print(`${ xterm.cyan('↻') } ${ xterm.gray(reason) }\n\n`);
         this.remember(await this.handlers!.run(specs));
         this.status();

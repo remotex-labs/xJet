@@ -13,7 +13,6 @@ import { dirname } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
-import { Session } from 'node:inspector/promises';
 import { constants, runInThisContext } from 'node:vm';
 import { parentPort, workerData } from 'node:worker_threads';
 import { executeSuite, installGlobals } from '@runtime/bootstrap';
@@ -93,27 +92,6 @@ function silenceLoaderWarning(): void {
 }
 
 /**
- * Starts V8 precise coverage for this worker.
- *
- * @returns The inspector session, or `undefined` when coverage is off
- *
- * @remarks
- * Block coverage with call counts gives branch-level data, which the host maps back to the sources.
- *
- * @since 2.0.0
- */
-
-async function startCoverage(): Promise<Session | undefined> {
-    if (!options.coverage) return undefined;
-    const session = new Session();
-    session.connect();
-    await session.post('Profiler.enable');
-    await session.post('Profiler.startPreciseCoverage', { callCount: true, detailed: true });
-
-    return session;
-}
-
-/**
  * Runs the suite in this worker: the test API and the CommonJS variables as globals, then the suite script itself.
  *
  * @remarks
@@ -134,20 +112,11 @@ async function main(): Promise<void> {
         __xJetUrl: pathToFileURL(options.source).href
     });
 
-    const session = await startCoverage();
     await executeSuite(options, emit, () => {
         runInThisContext(readFileSync(options.script, 'utf8'), {
             filename: options.script,
             importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER
         });
-    }, async () => {
-        if (!session) return undefined;
-
-        const { result } = await session.post('Profiler.takePreciseCoverage');
-        const url = pathToFileURL(options.script).href;
-        session.disconnect();
-
-        return result.filter(script => script.url === url || script.url === options.script).flatMap(script => script.functions);
     });
 }
 

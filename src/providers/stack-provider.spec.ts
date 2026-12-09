@@ -83,28 +83,6 @@ describe('SourceMapper', () => {
         });
     });
 
-    describe('segments', () => {
-        test('should hand every mapping in generated order with 0-based generated and 1-based source positions', () => {
-            const segments: Array<Array<unknown>> = [];
-            new SourceMapper(script, false).segments((...args) => segments.push(args));
-
-            expect(segments.length).toBeGreaterThan(5);
-            expect(segments).toContainEqual([ throwAt.line - 1, throwAt.column - 1, src, 2, 11 ]);
-            for (let index = 1; index < segments.length; index++) {
-                const [ line, column ] = <Array<number>> segments[index];
-                const [ lastLine, lastColumn ] = <Array<number>> segments[index - 1];
-                expect(line > lastLine || (line === lastLine && column > lastColumn)).toBe(true);
-            }
-        });
-
-        test('should call nothing when the script has no source map', () => {
-            const each = xJet.fn();
-            new SourceMapper(join(folder, 'missing.js'), false).segments(each);
-
-            expect(each).not.toHaveBeenCalled();
-        });
-    });
-
     describe('resolve', () => {
         const stack = (...frames: Array<string>): string => [ 'Error: boom', ...frames.map(frame => `    at ${ frame }`) ].join('\n');
 
