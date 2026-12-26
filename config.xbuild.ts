@@ -31,33 +31,53 @@ export const config: xBuildConfig = {
         }
     },
     variants: {
-        bash: {
+        // cli: {
+        //     declaration: false,
+        //     define: {
+        //         __VERSION: pkg.version
+        //     },
+        //     esbuild: {
+        //         entryPoints: {
+        //             'bash': 'src/bash.ts',
+        //             'worker': 'src/worker.ts'
+        //         }
+        //     }
+        // },
+        // remote: {
+        //     declaration: false,
+        //     esbuild: {
+        //         format: 'iife',
+        //         platform: 'neutral',
+        //         packages: 'bundle',
+        //         sourcemap: false,
+        //         entryPoints: {
+        //             'remote': 'src/remote.ts'
+        //         }
+        //     }
+        // },
+        runtime: {
             declaration: false,
-            define: {
-                __VERSION: pkg.version
-            },
             esbuild: {
+                format: 'iife',
+                platform: 'neutral',
+                packages: 'bundle',
+                sourcemap: false,
+                globalName: '__xJetRuntime',
                 entryPoints: {
-                    'bash': 'src/bash.ts'
+                    'runtime': 'src/modules/runtime/index.ts'
                 }
             }
         },
         index: {
+            define: {
+                __VERSION: pkg.version
+            },
             esbuild: {
-                packages: 'bundle',
+                // A banner, not a line of src/index.ts, so the shebang stays out of the bundled index.d.ts
+                banner: { js: '#!/usr/bin/env node' },
                 entryPoints: {
-                    'index': 'src/index.ts'
-                }
-            }
-        },
-        shared: {
-            esbuild: {
-                minify: false,
-                minifySyntax: true,
-                minifyWhitespace: true,
-                minifyIdentifiers: false,
-                entryPoints: {
-                    'shared': 'src/modules/shared/shared.module.ts'
+                    'index': 'src/index.ts',
+                    'worker': 'src/worker.ts'
                 }
             }
         }
