@@ -1,166 +1,91 @@
 /**
- * Import will remove at compile time
+ * Type-only imports erased during TypeScript compilation.
  */
 
-import type { BuildOptions, BuildResult, Metafile } from 'esbuild';
-import type { ESBuildErrorInterface } from '@errors/interfaces/esbuild-error.interface';
-import type { TranspileFileInterface, TranspileFileType } from '@services/interfaces/transpiler-service.interface';
+import type { BuildOptions } from 'esbuild';
+import type { BuiltSpecInterface } from '@services/interfaces/transpiler-service.interface';
 
 /**
  * Imports
  */
 
-import { cwd } from 'process';
-import { build } from 'esbuild';
-import { xJetError } from '@errors/xjet.error';
-import { esBuildError } from '@errors/esbuild.error';
-import { inject } from '@symlinks/services/inject.service';
-import { FrameworkService } from '@services/framework.service';
+import { basename, resolve } from 'path';
+import { build as esbuild } from 'esbuild';
+import { mockedModules, mockPlugin } from '@components/mock-plugin.component';
 
 /**
- * Default ESBuild options used when building or transpiling files.
+ * Bundles each spec into a script that runs on its own, in memory.
+ *
+ * @param specs - The absolute paths of the specs
+ * @param build - The esbuild options of the configuration, `config.build`
+ * @returns The built specs, in the order of `specs`
  *
  * @remarks
- * These defaults bundle, minify, preserve symlinks, and generate external sourcemaps
- * targeting modern browser environments.
- *
- * see BuildOptions
- * @since 1.0.0
- */
-
-export const defaultBuildOptions: BuildOptions = {
-    write: false,
-    bundle: true,
-    minify: true,
-    outdir: `${ cwd() }`,
-    format: 'esm',
-    target: 'esnext',
-    platform: 'browser',
-    sourcemap: 'external',
-    mangleQuoted: true,
-    sourcesContent: true
-};
-
-/**
- * Builds multiple files using ESBuild with specified options.
- *
- * @param filePaths - Array of entry points to build
- * @param buildOptions - Optional override build options
- *
- * @returns A promise resolving to an ESBuild BuildResult including metafile information
- *
- * @throws esBuildError - Thrown if ESBuild encounters errors during build
- *
- * @remarks
- * This function merges user-provided options with default options and ensures
- * that a metafile is generated. If any errors occur during the build, they are
- * wrapped in a {@link esBuildError} for consistent error reporting.
+ * Every option of `build` passes through, and `format` is `cjs` unless `build` sets it, so `esm` works too.
+ * xJet sets the options that the runner depends on: one bundle per spec, kept in memory, with an external source map.
+ * The metafile names the files that each bundle holds, which watch mode reads to find the specs that a change affects.
+ * A `cjs` bundle maps `import.meta` onto the CommonJS variables, where `import.meta.url` reads `__xJetUrl`,
+ * which the runtime defines.
+ * The specs without a module mock build in one esbuild call, and when that call fails, each one builds on its own,
+ * so a syntax error fails only the spec that contains it.
+ * A spec that fails to build carries its error instead of a script, so the promise does not reject for it.
+ * A spec that mocks a module by its id, as `xJet.mock('./config', ...)`, builds on its own with the mock plugin,
+ * so its mocks never reach the bundle of another spec.
  *
  * @example
  * ```ts
- * const result = await buildFiles(['src/index.ts'], { minify: false });
- * console.log(result.outputFiles);
+ * const [ spec ] = await buildSpecs([ '/app/src/a.spec.ts' ], config.build);
+ * spec.code;  // the bundled script
+ * spec.error; // undefined, or the esbuild failure of the spec
  * ```
  *
- * @see esBuildError
- * @since 1.0.0
+ * @see BuiltSpecInterface
+ * @since 2.0.0
  */
 
-export async function buildFiles(filePaths: BuildOptions['entryPoints'], buildOptions: BuildOptions = {}): Promise<BuildResult<BuildOptions & Metafile>> {
-    try {
-        return await build({
-            absWorkingDir: cwd(),
-            ...defaultBuildOptions,
-            ...buildOptions,
-            metafile: true,
-            entryPoints: filePaths
-        }) as BuildResult<BuildOptions & Metafile>;
-    } catch (esbuildErrors) {
-        throw new esBuildError(<ESBuildErrorInterface> esbuildErrors);
-    }
-}
+export async function buildSpecs(specs: Array<string>, build: BuildOptions = {}): Promise<Array<BuiltSpecInterface>> {
+    const options: BuildOptions = {
+        format: 'cjs',
+        ...build,
+        write: false,
+        bundle: true,
+        metafile: true,
+        outdir: 'xjet',
+        logLevel: 'silent',
+        splitting: false,
+        sourcemap: 'external'
+    };
 
-/**
- * Transpiles multiple files and returns their output code and paths.
- *
- * @param filePaths - Array of files to transpile
- * @param buildOptions - Optional override ESBuild options
- *
- * @returns A promise resolving to an array of transpiled files with paths and code
- *
- * @remarks
- * Output files ending with `.js.map` are registered with the {@link FrameworkService}.
- * Only `.js` files are returned in the result array for further processing.
- *
- * @example
- * ```ts
- * const transpiled = await transpileFiles(['src/index.ts']);
- * console.log(transpiled[0].path, transpiled[0].code);
- * ```
- *
- * @see buildFiles
- * @see FrameworkService
- *
- * @since 1.0.0
- */
+    if (options.format === 'cjs') options.define = {
+        'import.meta.url': '__xJetUrl',
+        'import.meta.dirname': '__dirname',
+        'import.meta.filename': '__filename',
+        ...options.define
+    };
 
-export async function transpileFiles(filePaths: BuildOptions['entryPoints'], buildOptions: BuildOptions = {}): Promise<TranspileFileType> {
-    const result = await buildFiles(filePaths, buildOptions);
+    const bundle = async (paths: Array<string>, plugins = options.plugins): Promise<Array<BuiltSpecInterface>> => {
+        const { outputFiles, metafile } = await esbuild({ ...options, plugins, entryPoints: paths.map((path, index) => ({ in: path, out: String(index) })) });
+        const files = new Map(outputFiles!.map(file => [ basename(file.path), file.text ]));
+        const inputs = (index: number): Array<string> => Object.keys(metafile!.outputs[`xjet/${ index }.js`]?.inputs ?? {})
+            .filter(input => !input.includes(':'))
+            .map(input => resolve(input));
 
-    const transpiled: TranspileFileType = [];
-    const outputFiles = result.outputFiles ?? [];
-    const framework = inject(FrameworkService);
+        return paths.map((path, index) => ({ path, code: files.get(`${ index }.js`)!, map: files.get(`${ index }.js.map`)!, inputs: inputs(index) }));
+    };
 
-    for (const file of outputFiles) {
-        const basePath = file.path.replace(/\.(map)$/, '');
-        const isSourceMap = file.path.endsWith('.js.map');
-        const isJsFile = file.path.endsWith('.js');
+    const alone = (path: string, ids: Array<string> = []): Promise<BuiltSpecInterface> => {
+        const plugins = ids.length ? [ mockPlugin(path, ids), ...options.plugins ?? [] ] : options.plugins;
 
-        if (isSourceMap) {
-            framework.setSource(file.text, basePath);
-        } else if (isJsFile) {
-            transpiled.push({
-                path: basePath,
-                code: file.text + `//# sourceURL=${ basePath }`
-            });
-        }
+        return bundle([ path ], plugins).then(([ spec ]) => spec, (error: Error) => ({ path, code: '', map: '', inputs: [ path ], error }));
+    };
+
+    const mocks = new Map(specs.map(path => [ path, mockedModules(path) ]));
+    const plain = specs.filter(path => mocks.get(path)!.length === 0);
+    const built = new Map<string, BuiltSpecInterface>();
+    const batch = plain.length ? await bundle(plain).catch(() => Promise.all(plain.map(path => alone(path)))) : [];
+    for (const spec of [ ...batch, ...await Promise.all(specs.filter(path => !plain.includes(path)).map(path => alone(path, mocks.get(path)))) ]) {
+        built.set(spec.path, spec);
     }
 
-    return transpiled;
-}
-
-/**
- * Transpiles a single file and returns its output code and path.
- *
- * @param filePath - The path of the file to transpile
- * @param buildOptions - Optional override ESBuild options
- *
- * @returns A promise resolving to a single transpiled file object
- *
- * @throws xJetError - Thrown if no output is generated for the file
- *
- * @remarks
- * Internally calls {@link transpileFiles} with a single-element array and returns
- * the first result. Ensures consistent error reporting if the transpilation fails.
- *
- * @example
- * ```ts
- * const file = await transpileFile('src/index.ts');
- * console.log(file.path, file.code);
- * ```
- *
- * @see xJetError
- * @see transpileFiles
- *
- * @since 1.0.0
- */
-
-export async function transpileFile(filePath: string, buildOptions: BuildOptions = {}): Promise<TranspileFileInterface> {
-    const files = await transpileFiles([ filePath ], buildOptions);
-    const result = files.shift();
-    if (!result) {
-        throw new xJetError('Failed to transpile file: No output generated');
-    }
-
-    return result;
+    return specs.map(path => built.get(path)!);
 }
