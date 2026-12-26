@@ -1,176 +1,126 @@
 /**
- * Import will remove at compile time
- */
-
-import type { FrameworkService } from '@services/framework.service';
-
-/**
- * Options for parsing a stack trace.
+ * One frame of a stack, in the sources when the spec's source map covers it.
  *
  * @remarks
- * These options allow you to customize how stack traces are parsed,
- * such as including native frames, filtering framework frames, or
- * adding surrounding code lines.
+ * {@link StackProvider} gives a frame of the bundle the place that the source map names,
+ * and keeps the place of any other frame as the stack gave it.
  *
- * @since 1.0.0
+ * @example
+ * ```ts
+ * const frame: FrameInterface = { fn: 'reads', file: '/app/src/a.spec.ts', line: 12, column: 9 };
+ * ```
+ *
+ * @since 2.0.0
  */
 
-export interface StackTraceInterface {
+export interface FrameInterface {
     /**
-     * Number of lines of source code to include after the error line.
-     * @since 1.0.0
+     * The name of the function, empty when it has none.
+     *
+     * @example
+     * ```ts
+     * frame.fn; // 'reads'
+     * ```
+     *
+     * @since 2.0.0
      */
 
-    linesAfter?: number;
+    fn: string;
 
     /**
-     * Number of lines of source code to include before the error line.
-     * @since 1.0.0
+     * The absolute path of the file.
+     *
+     * @example
+     * ```ts
+     * frame.file; // '/app/src/a.spec.ts'
+     * ```
+     *
+     * @since 2.0.0
      */
 
-    linesBefore?: number;
+    file: string;
 
     /**
-     * Whether to include native (built-in) frames in the parsed stack trace.
-     * @since 1.0.0
-     */
-
-    withNativeFrames?: boolean;
-
-    /**
-     * Whether to include frames from the framework itself in the parsed stack trace.
-     * @since 1.0.0
-     */
-
-    withFrameworkFrames?: boolean;
-}
-
-/**
- * Internal parsing context for a stack trace.
- *
- * @remarks
- * This context extends {@link StackTraceInterface} with additional
- * runtime state required during stack trace parsing.
- *
- * @see StackTraceInterface
- * @since 1.0.0
- */
-
-export interface StackContextInterface extends StackTraceInterface {
-    /**
-     * Extracted source code related to the current stack frame.
-     * @since 1.0.0
-     */
-
-    code: string;
-
-    /**
-     * Line number of the error within the source file.
-     * @since 1.0.0
-     */
-
-    line?: number;
-
-    /**
-     * Column number of the error within the source file.
-     * @since 1.0.0
-     */
-
-    column?: number;
-
-    /**
-     * Original source file path, if available.
-     * @since 1.0.0
-     */
-
-    source?: string;
-
-    /**
-     * Reference to the {@link FrameworkService} for resolving framework files and source maps.
-     * @since 1.0.0
-     */
-
-    framework: FrameworkService;
-
-    /**
-     * Formatted version of the source code with syntax highlighting.
-     * @since 1.0.0
-     */
-
-    formatCode: string;
-}
-
-/**
- * Structured result of a parsed stack trace.
- *
- * @remarks
- * This represents the finalized parsed output of a stack trace,
- * suitable for use in logging or reporting.
- *
- * @since 1.0.0
- */
-
-export interface StackInterface {
-    /**
-     * Extracted source code related to the error.
-     * @since 1.0.0
-     */
-
-    code: string;
-
-    /**
-     * Line number of the error within the source file.
-     * @since 1.0.0
+     * The line, counted from 1.
+     *
+     * @example
+     * ```ts
+     * frame.line; // 12
+     * ```
+     *
+     * @since 2.0.0
      */
 
     line: number;
 
     /**
-     * Column number of the error within the source file.
-     * @since 1.0.0
+     * The column, counted from 1.
+     *
+     * @example
+     * ```ts
+     * frame.column; // 9
+     * ```
+     *
+     * @since 2.0.0
      */
 
     column: number;
-
-    /**
-     * Original source file path, if available.
-     * @since 1.0.0
-     */
-
-    source?: string;
-
-    /**
-     * Formatted stack trace entries.
-     * @since 1.0.0
-     */
-
-    stacks: string[];
-
-    /**
-     * Formatted version of the source code with syntax highlighting.
-     * @since 1.0.0
-     */
-
-    formatCode: string;
 }
 
 /**
- * Metadata-friendly representation of a parsed stack trace.
+ * An error whose stack was mapped back to the sources.
  *
  * @remarks
- * This interface is optimized for reporting or serialization,
- * where stack entries are joined into a single string instead
- * of an array.
+ * It keeps the name and the message of the error, and replaces the stack text with parsed frames.
  *
- * @see StackInterface
- * @since 1.0.0
+ * @example
+ * ```ts
+ * const error: ResolvedErrorInterface = { name: 'TypeError', message: 'x is not a function', frames: [] };
+ * ```
+ *
+ * @since 2.0.0
  */
 
-export interface StackMetadataInterface extends Omit<StackInterface, 'stacks'> {
+export interface ResolvedErrorInterface {
     /**
-     * Concatenated stack trace entries, formatted as a single string.
-     * @since 1.0.0
+     * The name of the error, such as `TypeError`.
+     *
+     * @example
+     * ```ts
+     * error.name; // 'TypeError'
+     * ```
+     *
+     * @since 2.0.0
      */
 
-    stacks: string;
+    name: string;
+
+    /**
+     * The message of the error.
+     *
+     * @example
+     * ```ts
+     * error.message; // 'x is not a function'
+     * ```
+     *
+     * @since 2.0.0
+     */
+
+    message: string;
+
+    /**
+     * The frames of the stack, innermost first, without the frames of xJet and `node_modules` unless `verbose` is set.
+     *
+     * @remarks
+     * The frames of Node.js itself are left out as well, so the list holds only the files of the project.
+     *
+     * @example
+     * ```ts
+     * error.frames; // [ { fn: 'reads', file: '/app/src/a.spec.ts', line: 12, column: 9 } ]
+     * ```
+     *
+     * @since 2.0.0
+     */
+
+    frames: Array<FrameInterface>;
 }
