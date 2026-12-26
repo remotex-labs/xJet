@@ -3,4 +3,5 @@ allowBuilds:
   '@swc/core': false
   unrs-resolver: false
 minimumReleaseAgeExclude:
+  - '@viteplus/*'
   - '@remotex-labs/*'
