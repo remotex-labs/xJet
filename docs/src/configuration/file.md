@@ -1,131 +1,169 @@
 # Configuration File
 
-xJet supports configuration via a config file to conveniently manage all options for test discovery,
-filtering, running, reporting, and build.
-This file lets you define project-wide test behavior in a reusable, versioned way.
-
-> [!CAUTION] Configuration file
-> By default, if you do not specify a config file from the CLI (with `-c` or `--config`),\
-> xJet will look for `<root project>/xJet/config.xjet.ts`.
-
-## File Structure
-
-The configuration file should export (or set) an object.
-Most CLI options can also be set here, either at the top level or inside appropriate sections.
-
-### Example: Minimal `config.xjet.ts`
+A config file sets the options of every run in one place. xJet reads `xJet/config.xjet.ts` from the project root by default,
+and `-c` / `--config` names another one. The file may be TypeScript or JavaScript and default-exports the options.
 
 ```ts
+// xJet/config.xjet.ts
 import type { xJetConfig } from '@remotex-labs/xjet';
 
 export default {
-    bail: false,
-    files: [ '**/*.test.ts' ],
+    files: [ 'src/**/*.spec.ts' ],
     timeout: 10_000,
-    reporter: 'json'
-} as xJetConfig;
+    coverage: true,
+    coverageInclude: [ 'src/**' ],
+    coverageThreshold: { global: { lines: 90 } }
+} satisfies xJetConfig;
 ```
 
-### Example: Complete Configuration
+The file is compiled with esbuild, its packages left external, and runs in a sandbox that shares the globals of the process,
+so it can import other modules and read `process.env` like any script.
+An import of `@remotex-labs/xjet` gets the xJet that is running.
+A missing file is not an error, and xJet then runs with the defaults and the flags.
+
+## Precedence
+
+The defaults come first, then the config file, then the flags you typed on the [command line](cli),
+each replacing the one before key by key.
+`build` is the one key that merges, one level deep, so setting `build.external` keeps the default `platform`.
+
+The values of the file go through the same checks as the flags.
+A `filter` that is not a regular expression stops the run, and a log level in any case is accepted.
+A key that is the alias of a flag, such as Jest's `collectCoverageFrom`, counts as the flag's own name.
+
+## Options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `files` | `Array<string>` | `[ '**/*.test.ts', '**/*.spec.ts' ]` | Globs that make a file a spec, matched against the path relative to the project. A leading `!` leaves files out of the spec search and of [coverage](coverage#excludes-of-the-spec-search). |
+| `filter` | `Array<string>` | none | Regular expressions that a test's full name must match. See [Selecting tests](cli#selecting-tests). |
+| `exact` | `Array<string>` | none | Exact names to run, such as `'parser > reads %d'`, or JSON arrays of names. |
+| `timeout` | `number` | `5000` | Default timeout of tests and hooks, in milliseconds. |
+| `parallel` | `number` | cores minus one | Suites that run at the same time, each in its own worker thread. |
+| `bail` | `boolean` | `false` | Stop the run at the first failed suite. |
+| `watch` | `boolean` | `false` | Rerun the affected suites when a file changes. See [Watch mode](cli#watch-mode). |
+| `randomize` | `boolean` | `false` | Shuffle the test order inside each describe. |
+| `seed` | `number` | random | Seed of the shuffle, to reproduce an order. |
+| `reporter` | `string` | `'default'` | `'default'`, `'json'`, `'junit'`, or the path of a [reporter module](output#custom-reporters). |
+| `outputFile` | `string` | stdout | File that receives the `json` or `junit` report. |
+| `logLevel` | `'silent' \| 'error' \| 'warn' \| 'info' \| 'debug'` | `'info'` | Least severe [log](../log) level that is printed. |
+| `verbose` | `boolean` | `false` | List every test and keep xJet, Node.js, and `node_modules` frames in stack traces. |
+| `clearMocks` | `boolean` | `false` | Clear the calls of every mock before each test. |
+| `resetMocks` | `boolean` | `false` | Reset every mock before each test. |
+| `restoreMocks` | `boolean` | `false` | Restore every mock and stub before each test. |
+| `updateSnapshot` | `boolean` | `false` | Rewrite the [snapshots](../xjet-expect/snapshot) that do not match, as `-u` does. |
+| `coverage` | `boolean` | `false` | Collect coverage. See [Coverage](coverage) for the other coverage keys. |
+| `coverageReporters` | `Array<name \| [ name, options ]>` | `[ 'text' ]` | The coverage reporters. |
+| `coverageDirectory` | `string` | `'coverage'` | Folder that receives the coverage report files. |
+| `coverageAll` | `boolean` | `false` | Also report the covered files that no spec imports, at 0%. |
+| `coverageInclude` | `Array<string>` | `[ '**' ]` | Globs of the files to report coverage for. See [Choosing the files](coverage#choosing-the-files). |
+| `coverageExclude` | `Array<string>` | `[]` | Globs of the files to leave out, added to the [built-in excludes](coverage#what-is-always-left-out). |
+| `coverageThreshold` | `Record<string, thresholds>` | none | Minimums that fail the run. See [Thresholds](coverage#thresholds). |
+| `build` | esbuild `BuildOptions` | see below | Options for bundling the specs. |
+| `testRunners` | `Array<TestRunnerInterface>` | none | Run the suites on remote environments instead of local workers. See [Remote Runners](runners). |
+| `userArgv` | `Record<string, Options>` | none | Flags that the project adds to the command line. See [Project flags](#project-flags). |
+
+The spec search always skips `node_modules` and the folders whose name starts with a dot, such as `.git`.
+
+::: info 🧭 Coverage keys in the file
+In the file, the coverage keys only configure coverage, and `coverage: true` turns it on.
+On the command line, any coverage flag turns it on by itself.
+:::
+
+## Project flags
+
+`userArgv` adds flags of your own to the command line, as yargs options keyed by their name.
+The file runs twice: the first run only reads `userArgv`, the command line is then parsed with those flags,
+and the second run sees every flag on the global `$argv`.
 
 ```ts
 import type { xJetConfig } from '@remotex-labs/xjet';
 
 export default {
-    // Which files to consider as tests
-    files: ['**/*.test.ts', '**/*.spec.ts'],
-
-    // Optionally narrow down to a subset for this suite run
-    suites: ['src/unit/*.test.ts'],
-
-    // Filter test cases or suites by name
-    filter: ['should login', 'API suite'],
-
-    // Control test execution
-    bail: true,                        // Stop on first failure
-    watch: false,                      // Disable watch mode
-    timeout: 5000,                     // Per-test timeout (milliseconds)
-    parallel: 2,                       // Run 2 files in parallel
-    randomize: false,                  // Disable random execution order
-
-    // Logging and error reporting
-    logLevel: 'Info',                  // Verbosity
-    verbose: false,                    // Stack trace detail
-    exclude: ['**/utils.mocks.ts'],    // Files to ignore
-
-    // Reporting
-    reporter: 'junit',                 // Output format
-    outputFile: 'reports/junit.xml',   // Write to this file as well as stdout
-
-    // Build / transpilation
-    build: {
-        target: 'esnext',              // ECMAScript target
-        external: ['react'],           // Exclude these from bundle
-        platform: 'node',              // Target Node.js environment
-        packages: 'external',          // Treat packages as external
-    },
-
-    // Custom CLI options (available via yargs)
     userArgv: {
-        customPort: {
-            type: 'number',
-            describe: 'Custom port to run the test runner on',
-            default: 3000,
-            alias: 'p'
-        },
-        debug: {
-            type: 'boolean',
-            describe: 'Enable debug mode'
-        }
+        target: { type: 'string', choices: [ 'local', 'staging' ], default: 'local', describe: 'Environment to test against' }
     },
-
-    // Example of a custom test runner
-    testRunners: [{
-        name: 'MyNodeRunner',
-        connectionTimeout: 5000,
-        dispatchTimeout: 5000,
-        dispatch(suite, suiteId) {
-            // Custom dispatch logic
-        },
-        connect(resolve, runnerId, argv) {
-            // Custom connect logic
-        },
-        disconnect() {
-            // Custom disconnect logic (optional)
-        }
-    }],
-} as xJetConfig;
+    reporter: $argv.target === 'staging' ? 'junit' : 'default',
+    timeout: $argv.target === 'staging' ? 30_000 : 5000
+} satisfies xJetConfig;
 ```
-
-#### Passing Custom CLI Options to Runners
-
-> [!IMPORTANT] userArgv
-> Any custom CLI options defined using the `userArgv` section are automatically
-> integrated into xJet's argument parser (via yargs).
-
-When your custom runner’s `connect` method is called, the third parameter, `argv`,
-contains all standard and user-defined CLI options.
-This lets your runner access and respond to runtime arguments provided on
-the command line without extra manual parsing.
-
-For example, if you run:
 
 ```bash
-xjet --customPort 4000 --debug
+xjet --target staging
 ```
 
-The `argv` object passed to `connect(resolve, runnerId, argv)` will include:
+- `--help` lists them under `user Options:`, after the `xJet Options:`.
+- A flag that takes the name or an alias of an xJet flag, or `help` or `version`, is left out.
+- In the first run `$argv` is empty and the console calls of the file print nothing, so read `$argv` with a fallback.
+- `$argv` is typed with the xJet flags. A project flag reads as `unknown`, so narrow it, as `String($argv.target)` does.
 
-```js
-const argv = {
-  customPort: 4000,
-  debug: true
-  // ...other parsed CLI options
+## Build options
+
+Each spec is bundled with [esbuild](https://esbuild.github.io/api/) before it runs, and `build` accepts any esbuild option.
+The defaults target the running Node.js:
+
+```ts
+build: {
+    platform: 'node',
+    packages: 'bundle',
+    target: [ `node${ process.versions.node }` ]
 }
 ```
 
-## Tips
+xJet sets the options that the runner depends on itself: `bundle`, `write: false`, `metafile`, `splitting: false`,
+and an external `sourcemap`. Every spec is bundled in memory on each run, and nothing is cached between runs.
+A spec that fails to build fails on its own, and the other specs still run.
 
-- All options are optional; any settings not supplied will use their defaults.
-- You can use either JavaScript or TypeScript for your config.
-- Config files support full dynamic evaluation (e.g., reading environment variables).
+```ts
+export default {
+    build: {
+        external: [ 'sharp' ],             // load this package from node_modules at run time
+        define: { __DEV__: 'true' },
+        tsconfig: 'tsconfig.test.json'
+    }
+} satisfies xJetConfig;
+```
+
+`format` is `cjs` unless `build` sets it.
+A CommonJS bundle runs as a script, which is what lets [`xJet.mock`](../mocks/mock) replace an imported function,
+and what [remote runners](runners) run.
+With `format: 'esm'`, a bundle is written to `node_modules/.cache/xjet` and imported from there, so it keeps `import.meta`,
+but `xJet.mock` of a binding and remote runners need the default `cjs`.
+
+::: info 🧩 Bundled or external
+With the default `packages: 'bundle'`, packages are bundled into each spec, which keeps the specs independent of how `node_modules` resolves at run time.
+Set `packages: 'external'` or list them in `external` to load them from `node_modules` instead, from the folder of the spec.
+[`xJet.mock('id', ...)`](../mocks/mock#mocking-a-module-by-id) works in both cases.
+:::
+
+## A complete example
+
+```ts
+import type { xJetConfig } from '@remotex-labs/xjet';
+
+export default {
+    files: [ '**/*.spec.ts', '!test/fixtures/**' ],
+    timeout: 5000,
+    parallel: 4,
+    randomize: true,
+    reporter: process.env.CI ? 'junit' : 'default',
+    outputFile: process.env.CI ? 'reports/junit.xml' : undefined,
+    logLevel: 'warn',
+    restoreMocks: true,
+    coverage: Boolean(process.env.CI),
+    coverageInclude: [ 'src/**' ],
+    coverageReporters: [ 'text', 'lcov' ],
+    coverageThreshold: { global: { lines: 90, functions: 90, branches: 80 } },
+    build: {
+        target: 'esnext'
+    }
+} satisfies xJetConfig;
+```
+
+## See also
+
+- [CLI Options](cli)
+- [Reporters](output)
+- [Coverage](coverage)
+- [Remote Runners](runners)
+- [xBuild](https://remotex-labs.github.io/xBuild/), the remotex-labs build tool that reads its config file the same way
