@@ -2,96 +2,47 @@
  * Imports
  */
 
-import { build } from 'esbuild';
-import { inject } from '@symlinks/services/inject.service';
-import { buildFiles, transpileFile, transpileFiles } from '@services/transpiler.service';
-
-/**
- * Mock dependencies
- */
-
-jest.mock('esbuild', () => ({
-    build: jest.fn()
-}));
-
-jest.mock('@errors/esbuild.error', () => ({
-    esBuildError: jest.fn((err) => err)
-}));
-
-jest.mock('@errors/xjet.error', () => ({
-    xJetError: jest.fn((msg) => ({ message: msg }))
-}));
-
-jest.mock('@symlinks/services/inject.service', () => ({
-    inject: jest.fn(),
-    Injectable: jest.fn()
-}));
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { mkdtempSync, writeFileSync } from 'fs';
+import { buildSpecs } from '@services/transpiler.service';
 
 /**
  * Tests
  */
 
-describe('ESBuild helpers', () => {
-    const mockFramework = { setSource: jest.fn() };
+const root = mkdtempSync(join(tmpdir(), 'xjet-build-'));
+const spec = (name: string, source: string): string => {
+    writeFileSync(join(root, name), source);
 
-    beforeEach(() => {
-        jest.clearAllMocks();
-        (inject as jest.Mock).mockReturnValue(mockFramework);
+    return join(root, name);
+};
+
+const meta = spec('meta.spec.ts', 'const a: number = 1;\nexport const url = import.meta.url + a;');
+const plain = spec('plain.spec.ts', 'export const b = 2;');
+const broken = spec('broken.spec.ts', 'export const = ;');
+
+describe('buildSpecs', () => {
+    test('should bundle each spec as CommonJS by default, with import.meta read from the runtime', async () => {
+        const [ built ] = await buildSpecs([ meta ]);
+
+        expect(built.code).toContain('module.exports');
+        expect(built.code).toContain('__xJetUrl');
+        expect(JSON.parse(built.map).sources).toEqual([ 'meta.spec.ts' ].map(name => expect.stringContaining(name)));
     });
 
-    describe('buildFiles', () => {
-        test('should call esbuild.build with merged options and return result', async () => {
-            const mockResult = { outputFiles: [{ path: 'a.js', text: 'code' }] };
-            (build as jest.Mock).mockResolvedValue(mockResult);
+    test('should keep import.meta when the build asks for esm', async () => {
+        const [ built ] = await buildSpecs([ meta ], { format: 'esm' });
 
-            const result = await buildFiles([ 'entry.ts' ], { minify: false });
-
-            expect(build).toHaveBeenCalled();
-            expect(result).toBe(mockResult);
-        });
-
-        test('should throw esBuildError on esbuild failure', async () => {
-            const error = new Error('fail');
-            (build as jest.Mock).mockRejectedValue(error);
-
-            await expect(buildFiles([ 'entry.ts' ])).rejects.toBe(error);
-        });
+        expect(built.code).toContain('import.meta.url');
+        expect(built.code).not.toContain('module.exports');
     });
 
-    describe('transpileFiles', () => {
-        test('should transpile JS files and register source maps', async () => {
-            const mockBuildResult = {
-                outputFiles: [
-                    { path: 'a.js', text: 'code1' },
-                    { path: 'a.js.map', text: 'map1' }
-                ]
-            };
-            (build as jest.Mock).mockResolvedValue(mockBuildResult);
+    test('should fail only the spec that does not build, and keep the order', async () => {
+        const built = await buildSpecs([ plain, broken, meta ]);
 
-            const result = await transpileFiles([ 'entry.ts' ]);
-
-            expect(mockFramework.setSource).toHaveBeenCalledWith('map1', 'a.js');
-            expect(result).toEqual([{ path: 'a.js', code: 'code1//# sourceURL=a.js' }]);
-        });
-    });
-
-    describe('transpileFile', () => {
-        test('should return first transpiled file', async () => {
-            const mockBuildResult = {
-                outputFiles: [{ path: 'a.js', text: 'code1' }]
-            };
-            (build as jest.Mock).mockResolvedValue(mockBuildResult);
-
-            const result = await transpileFile('entry.ts');
-            expect(result).toEqual({ path: 'a.js', code: 'code1//# sourceURL=a.js' });
-        });
-
-        test('should throw xJetError if no output generated', async () => {
-            (build as jest.Mock).mockResolvedValue({ outputFiles: [] });
-
-            await expect(transpileFile('entry.ts')).rejects.toEqual(
-                expect.objectContaining({ message: 'Failed to transpile file: No output generated' })
-            );
-        });
+        expect(built.map(({ path, error }) => [ path, error !== undefined ])).toEqual([[ plain, false ], [ broken, true ], [ meta, false ]]);
+        expect(built[1]).toMatchObject({ code: '', map: '' });
+        expect(built[0].code).toContain('b = 2');
     });
 });
