@@ -15,6 +15,7 @@ import { resolve } from 'path';
 import { xterm } from '@remotex-labs/xansi';
 import { ArgvModule } from '@argv/argv.module';
 import { WatchModule } from '@watch/watch.module';
+import { changedFiles } from '@providers/git.provider';
 import { ReportsModule } from '@reports/reports.module';
 import { RunnerService } from '@services/runner.service';
 import { specsProvider } from '@providers/specs.provider';
@@ -266,7 +267,8 @@ export async function main(argv: Array<string> = process.argv): Promise<void> {
     const specs = specsProvider(config.files, config.paths);
     if (specs.length === 0 && !config.watch) throw new Error('No spec file matches the files and paths of the run.');
 
-    const first = await run(config, specs);
+    const changed = config.changed || config.changedSince !== undefined ? changedFiles(config.changedSince) : undefined;
+    const first = await run(config, specs, changed);
     if (!config.watch) return void (process.exitCode = first.passed ? 0 : 1);
 
     new WatchModule().start(first, {
@@ -282,16 +284,19 @@ export async function main(argv: Array<string> = process.argv): Promise<void> {
  *
  * @param config - The configuration of the run
  * @param specs - The absolute paths of the specs
+ * @param changed - The changed files of `--changed` or `--changedSince`, which narrow the run to the specs they affect
  * @returns The built specs, the specs that failed, and whether the whole run passed
  *
  * @remarks
  * The run fails when a suite fails or a coverage threshold is not met.
+ * With changed files, a spec runs only when it changed or a file that it bundles changed,
+ * and every spec is still built and returned, so watch mode knows the inputs of all of them.
  * Watch mode calls it again for every change, with only the specs that the change affects.
  *
  * @since 2.0.0
  */
 
-async function run(config: ConfigInterface, specs: Array<string>): Promise<RunResultInterface> {
+async function run(config: ConfigInterface, specs: Array<string>, changed?: Set<string>): Promise<RunResultInterface> {
     const runner = new RunnerService(config);
     const reports = new ReportsModule(config);
     const coverage = new CoverageModule(config);
@@ -301,7 +306,7 @@ async function run(config: ConfigInterface, specs: Array<string>): Promise<RunRe
     await reports.load(runner);
     coverage.attach(runner);
     const suites = await buildSpecs(specs, build);
-    const summary = await runner.run(suites);
+    const summary = await runner.run(changed ? suites.filter(suite => changed.has(suite.path) || suite.inputs.some(input => changed.has(input))) : suites);
     await reports.end(summary);
 
     let passed = summary.failedSuites === 0;
