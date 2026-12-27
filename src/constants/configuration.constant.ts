@@ -37,6 +37,7 @@ export const DefaultConfiguration = {
     bail: false,
     watch: false,
     verbose: false,
+    noStackTrace: false,
     randomize: false,
     clearMocks: false,
     resetMocks: false,

@@ -12,7 +12,7 @@ import type { ArgumentsInterface, CoverageReporterType, UserExtensionType } from
  * @since 2.0.0
  */
 
-type SharedOptionsType = 'files' | 'reporter' | 'logLevel' | 'timeout' | 'parallel' | 'bail' | 'watch' | 'verbose' |
+type SharedOptionsType = 'files' | 'reporter' | 'logLevel' | 'timeout' | 'parallel' | 'bail' | 'watch' | 'verbose' | 'noStackTrace' |
     'randomize' | 'clearMocks' | 'resetMocks' | 'restoreMocks' | 'coverage' | 'coverageDirectory' | 'coverageAll' |
     'coverageInclude' | 'coverageExclude';
 
@@ -346,7 +346,7 @@ export interface TestRunnerInterface {
  */
 
 export interface ConfigInterface extends Required<Pick<ArgumentsInterface, SharedOptionsType>>,
-    Pick<ArgumentsInterface, 'paths' | 'filter' | 'exact' | 'outputFile' | 'seed' | 'updateSnapshot'> {
+    Pick<ArgumentsInterface, 'paths' | 'filter' | 'exact' | 'outputFile' | 'seed' | 'updateSnapshot' | 'changed' | 'changedSince'> {
 
     /**
      * The esbuild options that bundle each spec, any key of esbuild's own.
