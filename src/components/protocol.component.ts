@@ -30,6 +30,7 @@ let eventStructs: Record<EventKind, Struct> | undefined;
  * The flags of `start` share one byte, and the variable text lives on the heap,
  * so a passing test costs 22 bytes on the wire.
  * Errors are a pointer to a list of structs, empty when there are none.
+ * An error adds its compared values, empty when it has none, and a flat list of its causes.
  * A coverage position is a group of two numbers, and a function a struct,
  * since xStruct holds no tuple with a string in it.
  * The counts use `*(u32le[1])`, the tightest list that xStruct holds without a pointer for each count,
@@ -46,7 +47,9 @@ let eventStructs: Record<EventKind, Struct> | undefined;
 function structs(): Record<EventKind, Struct> {
     if (eventStructs) return eventStructs;
 
-    const errors = { kind: <const> 0, type: new Struct<ErrorPayloadInterface>({ name: '*utf8', message: '*utf8', stack: '*utf8' }), shape: [ 0 ] };
+    const error = { name: '*utf8', message: '*utf8', stack: '*utf8' } as const;
+    const causes = { kind: <const> 0, type: new Struct(error), shape: [ 0 ] };
+    const errors = { kind: <const> 0, type: new Struct<ErrorPayloadInterface>({ ...error, expected: '*utf8', actual: '*utf8', causes }), shape: [ 0 ] };
     const meta = new Struct({
         branches: '*(u32le[2])',
         statements: '*(u32le[2])',
@@ -171,6 +174,25 @@ export function encodeError(error: unknown, suite: number): Buffer {
 }
 
 /**
+ * Restores the optional fields of a decoded error.
+ *
+ * @param error - The error as xStruct decoded it
+ * @returns The error, with its causes as a list and without the fields that it left empty
+ *
+ * @remarks
+ * xStruct writes an absent text field as an empty string and decodes a list of one item as the item itself,
+ * so an empty `expected`, `actual`, or `causes` means that the error had none.
+ *
+ * @since 2.0.0
+ */
+
+function errorOf({ expected, actual, causes, ...error }: ErrorPayloadInterface): ErrorPayloadInterface {
+    const list = (<Array<ErrorPayloadInterface>> []).concat(causes ?? []);
+
+    return { ...error, ...expected || actual ? { expected, actual } : {}, ...list.length ? { causes: list } : {} };
+}
+
+/**
  * Decodes the bytes of one event, from a worker or a remote runner.
  *
  * @param data - The bytes that {@link encodeEvent} gave
@@ -199,7 +221,7 @@ export function decodeEvent(data: string | Uint8Array): EventType | undefined {
 
     try {
         const event = <EventType> struct.toObject(Buffer.from(data.buffer, data.byteOffset, data.byteLength));
-        if ('errors' in event) event.errors = (<Array<ErrorPayloadInterface>> []).concat(event.errors);
+        if ('errors' in event) event.errors = (<Array<ErrorPayloadInterface>> []).concat(event.errors).map(errorOf);
         if (event.kind === EventKind.Snapshot) Object.assign(event, { entries: [ event.entries ].flat(), inline: [ event.inline ].flat() });
         if ('files' in event) event.files = (<Array<CoverageFileInterface>> []).concat(event.files).map(({ path, meta, statements, functions, branches }) => ({
             path,
