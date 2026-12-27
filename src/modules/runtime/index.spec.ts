@@ -64,4 +64,19 @@ describe('install', () => {
         expect(() => target.fail('stop')).toThrow('stop');
         expect(() => target.fail()).toThrow('fail() was called.');
     });
+
+    test('should throw an error given to fail as it is, and format any other value', () => {
+        const { target } = setup();
+        const error = new TypeError('no config');
+        const thrown = (value: unknown): unknown => {
+            try {
+                target.fail(value);
+            } catch (caught) {
+                return caught;
+            }
+        };
+
+        expect(thrown(error)).toBe(error);
+        expect(thrown({ status: 500 })).toMatchObject({ name: 'FailError', message: expect.stringContaining('status: 500') });
+    });
 });
