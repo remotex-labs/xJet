@@ -147,6 +147,22 @@ describe('SuiteService', () => {
         expect(done).toMatchObject({ kind: EventKind.Done, errors: [{ message: 'The suite does not declare any test.' }] });
     });
 
+    test('should fail a suite whose describe blocks hold no test', async () => {
+        const events = await run(({ describe }: any) => describe('outer', () => describe('inner', () => undefined)));
+
+        expect(events.at(-1)).toMatchObject({ kind: EventKind.Done, errors: [{ message: 'The suite does not declare any test.' }] });
+    });
+
+    test('should warn once about the outermost describe block without a test, at its line', async () => {
+        const events = await run(({ describe, test }: any) => {
+            test('runs', () => undefined);
+            describe('outer', () => describe('inner', () => undefined));
+        });
+        const warnings = events.filter(event => event.kind === EventKind.Log);
+
+        expect(warnings).toEqual([ expect.objectContaining({ id: 0, level: LogLevel.Warn, message: 'The describe "outer" declares no test.', line: expect.any(Number) }) ]);
+    });
+
     test('should reject flags that clash, and a test declared inside a running test', async () => {
         const events = await run(({ test }) => {
             test('nested', () => test('inner', () => undefined));
