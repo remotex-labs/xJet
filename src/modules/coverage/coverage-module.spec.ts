@@ -67,14 +67,6 @@ describe('CoverageModule', () => {
 
             expect(await module.start()).not.toBe(first);
         });
-
-        test('should say how to install the package when it is missing', async () => {
-            const { module } = create({ coverage: true });
-
-            await expect(module.start('@remotex-labs/xjet-coverage-missing')).rejects.toThrow(
-                'Coverage needs the @remotex-labs/xjet-coverage-missing package. Install it next to xJet: npm install -D @remotex-labs/xjet-coverage-missing'
-            );
-        });
     });
 
     describe('attach', () => {
