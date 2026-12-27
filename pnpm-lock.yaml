@@ -40,8 +40,8 @@ importers:
         specifier: ^3.1.1
         version: 3.1.1
       '@remotex-labs/xjet':
-        specifier: ^2.0.0
-        version: 2.0.0(@remotex-labs/xjet-coverage@1.1.0(esbuild@0.28.2))
+        specifier: ^2.0.1
+        version: 2.0.1
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -624,15 +624,10 @@ packages:
     resolution: {integrity: sha512-qLhhEquTXQPssM1BgoNPLvIP26lEjiRgRbDJ48BPeeBME3fQpCImt1otEoeMuVwHMgSiqtRvbLowZEmT/jxaRw==}
     engines: {node: '>=22'}
 
-  '@remotex-labs/xjet@2.0.0':
-    resolution: {integrity: sha512-O8bPWIYdRWA7rHjlkPFEq/+bo2Ya1f6JL0IZQpkIjrC4Es79ZVb3wEIOOtfJKKLzdYCwwZ9j9oKg4MDD2K/KAA==}
+  '@remotex-labs/xjet@2.0.1':
+    resolution: {integrity: sha512-hbeRVqLRNTt9uR3hwCF+SqroLH9ixOZICndlw+02D3vIneRMgvDYNi7VkaUfBmNX6fEqTzoPBwpW7TulXKhB6g==}
     engines: {node: '>=22'}
     hasBin: true
-    peerDependencies:
-      '@remotex-labs/xjet-coverage': ^1.1.0
-    peerDependenciesMeta:
-      '@remotex-labs/xjet-coverage':
-        optional: true
 
   '@remotex-labs/xmap@6.0.1':
     resolution: {integrity: sha512-Tjd3SY6+dnGQIQsg/XuyNGpZLjE630Da+QFzYFxNdhj/08GQGfIXPmWZ7cWJN4ltCiYktlpTyATS+uD21gDb5A==}
@@ -2365,19 +2360,17 @@ snapshots:
 
   '@remotex-labs/xjet-expect@3.0.0': {}
 
-  '@remotex-labs/xjet@2.0.0(@remotex-labs/xjet-coverage@1.1.0(esbuild@0.28.2))':
+  '@remotex-labs/xjet@2.0.1':
     dependencies:
       '@remotex-labs/xansi': 2.0.0
       '@remotex-labs/xglob': 1.0.0
-      '@remotex-labs/xinject': 1.0.0
+      '@remotex-labs/xjet-coverage': 1.1.0(esbuild@0.28.2)
       '@remotex-labs/xjet-expect': 3.0.0
       '@remotex-labs/xmap': 6.0.1
       '@remotex-labs/xobservable': 1.1.0
       '@remotex-labs/xstruct': 3.0.1
       esbuild: 0.28.2
       yargs: 18.2.1
-    optionalDependencies:
-      '@remotex-labs/xjet-coverage': 1.1.0(esbuild@0.28.2)
 
   '@remotex-labs/xmap@6.0.1':
     dependencies:
