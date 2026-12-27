@@ -109,7 +109,8 @@ Each suite lists its `describes` with their durations, an inner block before its
     "tests": { "passed": 1, "failed": 0, "skipped": 0, "todo": 0 },
     "failedSuites": 0,
     "duration": 310.5,
-    "bailed": false
+    "bailed": false,
+    "snapshots": { "written": 0, "updated": 0, "obsolete": 0, "removed": 0 }
 }
 ```
 
@@ -237,7 +238,7 @@ Every type is exported from `@remotex-labs/xjet`.
 | `DescribeResultType` | `path` (the describes around it), `name`, `duration`, `location` |
 | `SuiteResultInterface` | `source`, `runner`, `tests`, `describes`, `errors` (outside any test), `logs`, `duration`, `failed` |
 | `LogEntryInterface` | `level` (`LogLevelType`), `message`, `path`, `location` |
-| `SummaryInterface` | `suites`, `tests` (count per status), `failedSuites`, `duration`, `seed`, `bailed` |
+| `SummaryInterface` | `suites`, `tests` (count per status), `failedSuites`, `duration`, `seed`, `bailed`, `snapshots` (`written`, `updated`, `obsolete`, `removed`) |
 | `ResolvedErrorInterface` | `name`, `message`, `frames` (mapped to the source), `expected` and `actual` for a failed comparison, `causes` (each resolved the same way) |
 | `FrameInterface` | `fn`, `file`, `line`, `column` |
 
