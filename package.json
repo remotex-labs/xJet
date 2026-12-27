@@ -47,8 +47,8 @@
         "build":            "xBuild",
         "build:clean":      "rm -rf ./dist && xBuild",
 
-        "test":             "xBuild && node dist/index.js",
-        "test:coverage":    "xBuild && node dist/index.js --coverage",
+        "test":             "xjet",
+        "test:coverage":    "xjet --coverage",
 
         "lint":             "pnpm lint:md && pnpm lint:eslint && pnpm lint:typescript",
         "lint:md":          "markdownlint \"**/*.md\" --ignore node_modules",
@@ -69,6 +69,7 @@
 
         "@types/node": "^26.6.12",
         "@types/yargs": "^17.0.35",
+        "@remotex-labs/xjet": "^2.0.0",
         "@viteplus/versions": "^3.3.0",
         "@remotex-labs/xbuild": "^3.1.1",
         "@remotex-labs/xjet-coverage": "^1.1.0"

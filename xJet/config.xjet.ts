@@ -2,7 +2,7 @@
  * Type-only imports erased during TypeScript compilation.
  */
 
-import type { xJetConfig } from '../src/index';
+import type { xJetConfig } from '@remotex-labs/xjet';
 
 /**
  * Imports
