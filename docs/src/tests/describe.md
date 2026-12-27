@@ -14,6 +14,10 @@ describe('Calculator', () => {
 A describe body runs once, when the spec loads, to collect the tests and hooks inside it. It must be synchronous:
 a body that returns a promise throws. Put async setup in a [`beforeAll`](hooks) hook instead.
 
+A describe without any test inside it, at any depth, prints the warning `The describe "Calculator" declares no test.` at its line,
+since an empty body is usually a forgotten one. A spec file without any test, counting the tests inside its describes, fails
+with `The suite does not declare any test.` A `test.todo` or a skipped test counts as a test.
+
 ## Modifiers
 
 | Modifier | Effect |

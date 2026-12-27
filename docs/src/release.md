@@ -48,6 +48,9 @@ xjet src --coverage --randomize
   `toMatchInlineSnapshot()`, written into the test through the source map. They work on remote runners too.
 - **Added**: [`-u`, `--updateSnapshot`](configuration/cli#options) rewrites the snapshots that do not match, and the summary counts
   the snapshots written and updated.
+- **Added**: [Obsolete snapshots](xjet-expect/snapshot#obsolete-snapshots), the ones that no test checked, are counted in the summary,
+  and `-u` removes them. The snapshots of failed, skipped, or filtered tests are never obsolete.
+- **Added**: A [describe without a test](tests/describe) prints a warning at its line, and a spec whose describes hold no test fails.
 - **Added**: The [`teamcity` reporter](configuration/output#teamcity) prints service messages, so IntelliJ IDEA and TeamCity build a live test tree.
   A test starts in the tree as it starts running, its logs attach to it, todo and skipped tests carry `metainfo` for the xJet plugin,
   and a failed comparison opens in the IDE's diff viewer.

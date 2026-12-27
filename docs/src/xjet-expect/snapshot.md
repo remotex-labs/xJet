@@ -84,6 +84,20 @@ Snapshots:   1 written, 1 updated
 
 `updated` counts snapshot file entries that existed before. `written` counts new entries and inline snapshots.
 
+### Obsolete snapshots
+
+A snapshot that no test checked is obsolete, such as the snapshot of a renamed or deleted test.
+The summary counts them, and `-u` removes them from the snapshot file, which is deleted once it holds no snapshot:
+
+```text
+Snapshots:   1 written, 1 obsolete (remove with -u)
+```
+
+A snapshot only counts as obsolete when its test could have checked it.
+The snapshots of a test that failed, was skipped, or was left out by [`--filter`](../configuration/cli#selecting-tests) stay as they are,
+and a suite that ended with an error reports none, so a partial run never deletes a valid snapshot.
+Inline snapshots live in the test itself, so they are never obsolete.
+
 ::: info ✅ Assertions and modifiers
 Each snapshot comparison counts toward [`expect.assertions(n)`](../tests/test#counting-assertions).
 The snapshot matchers do not take `.not`, `.resolves`, or `.rejects`, as in Jest: await the value first.

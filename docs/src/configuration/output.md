@@ -68,6 +68,7 @@ The run ends with a summary:
 | `Test Suites` | Failed and passed spec files. |
 | `Tests` | Failed, passed, skipped, and todo tests. |
 | `Time` | Wall time of the run. |
+| `Snapshots` | The snapshots written, updated, removed, and [obsolete](../xjet-expect/snapshot#obsolete-snapshots), when there are any. |
 | `Seed` | The shuffle seed, when the order was [randomized](cli#randomized-order). |
 
 The last line is `Ran all test suites.`, the bail message when [`--bail`](cli#options) stopped the run early,
