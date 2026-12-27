@@ -109,6 +109,17 @@ export class SuiteService {
     private errors?: Array<ErrorPayloadInterface>;
 
     /**
+     * The full names of the tests that did not pass, or did not run.
+     *
+     * @remarks
+     * Their snapshots were only unchecked, so they never count as obsolete.
+     *
+     * @since 2.0.0
+     */
+
+    private readonly unfinished: Array<string> = [];
+
+    /**
      * The test that is running, absent between tests.
      *
      * @since 2.0.0
@@ -304,7 +315,8 @@ export class SuiteService {
                 this.emit({ kind: EventKind.Coverage, suite: this.options.suite, files: Object.entries(coverage).map(([ path, counts ]) => ({ path, ...counts })) });
             }
             const { entries, inline } = this.snapshots;
-            if (entries.length || inline.length) this.emit({ kind: EventKind.Snapshot, suite: this.options.suite, entries, inline });
+            const obsolete = errors.length ? [] : this.snapshots.obsolete(this.unfinished);
+            if (entries.length || inline.length || obsolete.length) this.emit({ kind: EventKind.Snapshot, suite: this.options.suite, entries, inline, obsolete });
             this.emit({ kind: EventKind.Done, suite: this.options.suite, duration: performance.now() - start, errors });
         }
     }
@@ -565,11 +577,13 @@ export class SuiteService {
      *
      * @remarks
      * The duration runs from `start` to the moment the event is sent.
+     * A test that did not pass joins the unfinished tests, whose snapshots never count as obsolete.
      *
      * @since 2.0.0
      */
 
     private end(node: NodeInterface, status: TestStatus, start: number, errors: Array<ErrorPayloadInterface>): void {
+        if (!('children' in node) && status !== TestStatus.Passed) this.unfinished.push(this.namesOf(node).join(' > '));
         this.emit({ kind: EventKind.End, suite: this.options.suite, id: node.id, status, duration: performance.now() - start, errors });
     }
 

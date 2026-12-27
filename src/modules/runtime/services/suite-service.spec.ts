@@ -21,7 +21,8 @@ import { EventKind, LogLevel, TestStatus } from '@constants/protocol.constant';
 const run = async (spec: (api: any) => unknown, options: object = {}): Promise<Array<EventType>> => {
     const events: Array<EventType> = [];
     const suite = new SuiteService({ suite: 3, timeout: 1000, file: 'none', offset: 0, ...options }, bytes => events.push(decodeEvent(bytes)!));
-    await suite.run(() => spec({ ...suite.globals(), log: (message: string) => suite.log(LogLevel.Info, message) }));
+    const snap = (value: unknown): void => suite.snapshots.match(suite.testName(), value);
+    await suite.run(() => spec({ ...suite.globals(), snap, log: (message: string) => suite.log(LogLevel.Info, message) }));
 
     return events;
 };
@@ -145,6 +146,28 @@ describe('SuiteService', () => {
         const [ done ] = await run(() => undefined);
 
         expect(done).toMatchObject({ kind: EventKind.Done, errors: [{ message: 'The suite does not declare any test.' }] });
+    });
+
+    test('should send the stored snapshots that no test checked, and keep those of the failed and skipped tests', async () => {
+        const snapshots = { 'kept 1': '1', 'renamed 1': '1', 'fails 1': '1', 'skipped 1': '1' };
+        const events = await run(({ test, snap }) => {
+            test('kept', () => snap(1));
+            test('fails', () => {
+                throw new Error('boom');
+            });
+            test.skip('skipped', () => snap(1));
+        }, { snapshots });
+
+        expect(events.find(event => event.kind === EventKind.Snapshot)).toMatchObject({ entries: [], inline: [], obsolete: [ 'renamed 1' ] });
+    });
+
+    test('should call no snapshot obsolete when the suite ended with an error', async () => {
+        const events = await run(({ test }) => {
+            test('a', () => undefined);
+            throw new Error('load');
+        }, { snapshots: { 'old 1': '1' } });
+
+        expect(events.some(event => event.kind === EventKind.Snapshot)).toBe(false);
     });
 
     test('should fail a suite whose describe blocks hold no test', async () => {
