@@ -86,7 +86,10 @@ export function install(
             restoreAllMocks
         },
         __xJetModule: moduleStub,
-        fail: (message: string = 'fail() was called.'): never => {
+        fail: (error?: unknown): never => {
+            if (typeof (<Error | undefined> error)?.message === 'string') throw error;
+            const message = error === undefined ? 'fail() was called.' : typeof error === 'string' ? error : format(error);
+
             throw Object.assign(new Error(message), { name: 'FailError' });
         }
     });
