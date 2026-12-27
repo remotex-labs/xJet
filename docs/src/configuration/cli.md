@@ -19,6 +19,8 @@ outside `src/legacy`.
 | `--files` | globs | `**/*.test.ts`, `**/*.spec.ts` | Globs that make a file a spec, where a leading `!` leaves files out. Repeatable. |
 | `-f`, `--filter` | regex | none | Run tests whose full name `describe > test` matches. Repeatable. |
 | `-e`, `--exact` | name | none | Run the test or describe with exactly this full name. Repeatable. |
+| `--changed` | | `false` | Run only the specs that uncommitted changes affect. See [Changed files](#changed-files). |
+| `--changedSince` | ref | none | Run only the specs that the changes since a git ref affect, such as `main`. |
 | `-r`, `--reporter` | name or path | `default` | `default`, `json`, `junit`, [`teamcity`](output#teamcity), or the path of a [reporter module](output#custom-reporters). |
 | `-o`, `--outputFile` | file | stdout | Write the `json` or `junit` report to this file. |
 | `-l`, `--logLevel` | level | `info` | `silent`, `error`, `warn`, `info`, or `debug`, in any case. |
@@ -27,6 +29,7 @@ outside `src/legacy`.
 | `-b`, `--bail` | | `false` | Stop the run at the first failed suite. |
 | `-w`, `--watch` | | `false` | Rerun the affected suites when files change. See [Watch mode](#watch-mode). |
 | `-v`, `--verbose` | | `false` | List every test, and keep xJet, Node.js, and `node_modules` frames in stack traces. |
+| `--noStackTrace` | | `false` | Leave the stack frames out of failures, keeping the message and the code frame, in every reporter. |
 | `--randomize` | | `false` | Shuffle the test order inside each describe. |
 | `--seed` | n | random | Seed of the shuffle. Implies `--randomize`. |
 | `--clearMocks` | | `false` | Clear the calls of every mock before each test. |
@@ -81,6 +84,24 @@ xjet src/parser.spec.ts -e '["parser"]'
 `--exact` exists for editors and test explorers. They already know the exact name path of the test that the user clicked,
 and passing it as JSON avoids any escaping.
 :::
+
+### Changed files
+
+`--changed` runs only the specs that your uncommitted work affects, and `--changedSince` the specs that the work since a git ref affects:
+
+```bash
+xjet --changed                 # staged, unstaged, and untracked files
+xjet --changedSince main       # the commits after main, and the uncommitted files
+xjet src/parser --changed      # combined with paths, only the affected specs inside src/parser
+```
+
+A spec runs when it changed itself, or when any file that it bundles changed, such as a source file it imports at any depth.
+xJet reads that from the bundle of each spec, the same way [watch mode](#watch-mode) does, so the selection is exact rather than guessed from file names.
+Files that `.gitignore` leaves out do not count.
+
+The summary ends with `Ran the test suites that the changed files affect.`
+In watch mode, only the first run is narrowed, and every later change reruns what it affects.
+Outside a git repository, or with a ref that does not exist, the run stops before it starts and exits with code `2`.
 
 ## Watch mode
 

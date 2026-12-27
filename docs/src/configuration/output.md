@@ -48,6 +48,19 @@ Each failure shows the test's location on its own line, the error, a syntax-high
 in your code (drawn by [xMap](https://remotex-labs.github.io/xMap/), as in xBuild), and the stack. Positions are mapped through
 the source maps to the TypeScript source with [xMap](https://remotex-labs.github.io/xMap/).
 
+An error's `cause`, the causes of that cause, and the errors of an `AggregateError` follow, each as a `Caused by:` line with its own stack,
+so a wrapped error keeps its root cause:
+
+```text
+    Error: Could not load the user
+    ...
+    Caused by: Error: connect ECONNREFUSED 127.0.0.1:5432
+      at connect (src/db.ts:12:11)
+```
+
+A spec that does not build shows each esbuild error with its place and its notes, and the code frame of the first place.
+[`--noStackTrace`](cli#options) leaves the stack lines out of every failure in every reporter, and keeps the message and the code frame.
+
 The run ends with a summary:
 
 | Line | Content |
@@ -57,7 +70,8 @@ The run ends with a summary:
 | `Time` | Wall time of the run. |
 | `Seed` | The shuffle seed, when the order was [randomized](cli#randomized-order). |
 
-The last line is `Ran all test suites.`, or the bail message when [`--bail`](cli#options) stopped the run early.
+The last line is `Ran all test suites.`, the bail message when [`--bail`](cli#options) stopped the run early,
+or `Ran the test suites that the changed files affect.` with [`--changed`](cli#changed-files).
 
 When the output is not a TTY, such as a pipe or a CI log, there is no footer: each suite prints as it finishes, with its colors.
 Colors are removed only when the `NO_COLOR` environment variable is set, wherever the output goes.
@@ -70,7 +84,8 @@ The colors and cursor control come from [xAnsi](https://remotex-labs.github.io/x
 ## JSON
 
 `json` prints one document when the run ends. It is the [summary](#types) of the run, with each suite's `file` relative
-to the project, each error as plain text with its stack, and ANSI colors stripped from the logs.
+to the project, each error as plain text with its stack and its causes, and ANSI colors stripped from the logs.
+Each suite lists its `describes` with their durations, an inner block before its parent, so a slow block is easy to find.
 
 ```json
 {
@@ -80,6 +95,9 @@ to the project, each error as plain text with its stack, and ANSI colors strippe
             "file": "src/math.spec.ts",
             "tests": [
                 { "path": [ "add" ], "name": "adds two numbers", "status": "passed", "duration": 0.4, "errors": [] }
+            ],
+            "describes": [
+                { "path": [], "name": "add", "duration": 1.2 }
             ],
             "errors": [],
             "logs": [],
@@ -125,7 +143,8 @@ The `classname` leaves the file out, since every case names it in `file`, and Gi
 ## TeamCity
 
 `teamcity` prints a [TeamCity service message](https://www.jetbrains.com/help/teamcity/service-messages.html)
-for every step, as each test ends, so IntelliJ IDEA and TeamCity build the test tree while the run goes on.
+for every step, as each test starts and ends, so IntelliJ IDEA and TeamCity build the test tree while the run goes on
+and show the test that is running.
 
 ```bash
 xjet --reporter teamcity
@@ -135,6 +154,7 @@ xjet --reporter teamcity
 ##teamcity[testSuiteStarted name='src/math.spec.ts' locationHint='file:///app/src/math.spec.ts' flowId='/app/src/math.spec.ts']
 ##teamcity[testSuiteStarted name='math' flowId='/app/src/math.spec.ts']
 ##teamcity[testStarted name='adds' locationHint='file:///app/src/math.spec.ts:4' flowId='/app/src/math.spec.ts']
+##teamcity[testStdOut name='adds' out='sum is 3|n' flowId='/app/src/math.spec.ts']
 ##teamcity[testFinished name='adds' duration='1' flowId='/app/src/math.spec.ts']
 ##teamcity[testSuiteFinished name='math' flowId='/app/src/math.spec.ts']
 ##teamcity[testSuiteFinished name='src/math.spec.ts' flowId='/app/src/math.spec.ts']
@@ -143,11 +163,15 @@ xjet --reporter teamcity
 | Message | When |
 | --- | --- |
 | `testSuiteStarted` / `testSuiteFinished` | Around each spec file, with the runner in its name on a remote run, and around each describe. |
-| `testStarted` / `testFinished` | Around each test, with its `duration` in milliseconds and a `locationHint` that the IDE opens. |
-| `testFailed` | A failed test, with the first line of its error as the `message`, and the message, code frame, and stack as the `details`. |
+| `testStarted` | As a test starts, with a `locationHint` on the line of the test that the IDE opens. A todo or skipped test carries `metainfo` as `xjet:todo` or `xjet:skip`. |
+| `testFinished` | As a test ends, with its `duration` in milliseconds. |
+| `testFailed` | A failed test, with the first line of its error as the `message`, and the message, code frame, stack, and causes as the `details`. |
 | `testIgnored` | A skipped test, or a todo test with the message `TODO`. |
-| `message` | A log of a spec, as a warning for `warn` and an error for `error`. |
+| `testStdOut` / `testStdErr` | A log of the running test, attached to it in the tree. `warn` and `error` logs go to `testStdErr`. |
+| `message` | A log outside a test, such as one from a `beforeAll` hook, as a warning for `warn` and an error for `error`. |
 
+A failed comparison, such as `toEqual`, adds `type='comparisonFailure'` with `expected` and `actual` to `testFailed`,
+so IntelliJ IDEA offers its diff viewer.
 Every message carries the `flowId` of its suite, so suites that run at the same time stay apart in the tree.
 An error outside any test, such as a build error, becomes a failed test named after the file.
 The messages always go to stdout as they stream, so `outputFile` does not apply.
@@ -189,7 +213,9 @@ The path is imported as an ES module, so point it at the compiled JavaScript, or
 | --- | --- |
 | `start(sources)` | Once before the first suite, with the spec file of every suite that the run starts. With [remote runners](runners), a spec runs once on each runner, so it is listed once for each. |
 | `suiteStart(source, runner)` | When a suite starts to run. |
-| `testStart(source, path, name, runner)` | When a test starts. |
+| `describeStart(source, describe, runner)` | When a describe block starts, before its `beforeAll` hooks, with its `path`, `name`, and `location`. |
+| `describeEnd(source, describe, runner)` | When a describe block ends, after its `afterAll` hooks, with its `duration` as well. An inner block ends before its parent. |
+| `testStart(source, test, runner)` | When a test starts, before its hooks and logs, with its `path`, `name`, and `location`. A todo or skipped test starts too, with its `status`. |
 | `testEnd(source, test, runner)` | When a test ends, with its result. |
 | `log(source, entry, runner)` | For each line that a suite logs at or above the configured `logLevel`. |
 | `suiteEnd(result)` | When a suite ends, with its result. |
@@ -206,10 +232,12 @@ Every type is exported from `@remotex-labs/xjet`.
 | `ReporterInterface` | The optional methods above. |
 | `ReporterConstructorType` | `new (config: ConfigInterface) => ReporterInterface` |
 | `TestResultInterface` | `path` (the describe names), `name`, `status` (`TestStatusType`: `passed`, `failed`, `skipped`, `todo`), `duration`, `errors`, `location` |
-| `SuiteResultInterface` | `source`, `runner`, `tests`, `errors` (outside any test), `logs`, `duration`, `failed` |
+| `TestStartInterface` | `path`, `name`, `location`, and `status` (`skipped` or `todo`) for a test that will not run |
+| `DescribeResultType` | `path` (the describes around it), `name`, `duration`, `location` |
+| `SuiteResultInterface` | `source`, `runner`, `tests`, `describes`, `errors` (outside any test), `logs`, `duration`, `failed` |
 | `LogEntryInterface` | `level` (`LogLevelType`), `message`, `path`, `location` |
 | `SummaryInterface` | `suites`, `tests` (count per status), `failedSuites`, `duration`, `seed`, `bailed` |
-| `ResolvedErrorInterface` | `name`, `message`, `frames` (mapped to the source) |
+| `ResolvedErrorInterface` | `name`, `message`, `frames` (mapped to the source), `expected` and `actual` for a failed comparison, `causes` (each resolved the same way) |
 | `FrameInterface` | `fn`, `file`, `line`, `column` |
 
 ## See also

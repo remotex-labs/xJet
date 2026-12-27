@@ -48,6 +48,7 @@ A key that is the alias of a flag, such as Jest's `collectCoverageFrom`, counts 
 | `outputFile` | `string` | stdout | File that receives the `json` or `junit` report. |
 | `logLevel` | `'silent' \| 'error' \| 'warn' \| 'info' \| 'debug'` | `'info'` | Least severe [log](../log) level that is printed. |
 | `verbose` | `boolean` | `false` | List every test and keep xJet, Node.js, and `node_modules` frames in stack traces. |
+| `noStackTrace` | `boolean` | `false` | Leave the stack frames out of failures, keeping the message and the code frame. |
 | `clearMocks` | `boolean` | `false` | Clear the calls of every mock before each test. |
 | `resetMocks` | `boolean` | `false` | Reset every mock before each test. |
 | `restoreMocks` | `boolean` | `false` | Restore every mock and stub before each test. |

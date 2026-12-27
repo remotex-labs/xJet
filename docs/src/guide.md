@@ -122,7 +122,9 @@ Timers that are still pending at the end are reported as a warning, `The suite l
 since they hold work that never finished. Clear them in an `afterEach` or `afterAll` hook.
 
 Each failure shows the error, a code frame of the first frame in your code, and the stack mapped to TypeScript.
-Frames from xJet, Node.js, and `node_modules` are hidden unless you pass [`--verbose`](configuration/cli#options).
+Frames from xJet, Node.js, and `node_modules` are hidden unless you pass [`--verbose`](configuration/cli#options),
+and [`--noStackTrace`](configuration/cli#options) hides the stack altogether.
+An error's `cause` chain and the errors of an `AggregateError` follow it, each with its own stack.
 
 ## The API at a glance
 
