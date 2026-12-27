@@ -4,7 +4,7 @@
 
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { mkdtempSync, readFileSync, writeFileSync } from 'fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
 import { readSnapshots, snapshotFile, writeInlineSnapshots, writeSnapshots } from '@providers/snapshot.provider';
 
 /**
@@ -26,6 +26,22 @@ describe('writeSnapshots', () => {
         expect(counts).toEqual({ written: [ 'a 1' ], updated: [ 'b 1' ] });
         expect(readSnapshots(file)).toEqual({ 'a 1': '"x"', 'b 1': '2' });
         expect(Object.keys(JSON.parse(readFileSync(file, 'utf8')))).toEqual([ 'a 1', 'b 1' ]);
+    });
+
+    test('should remove the obsolete keys, and delete a file that no snapshot is left in', () => {
+        const file = join(mkdtempSync(join(tmpdir(), 'xjet-snap-')), 'a.spec.ts.snap');
+        writeSnapshots(file, [{ key: 'a 1', value: '1' }, { key: 'b 1', value: '2' }]);
+        writeSnapshots(file, [], [ 'b 1' ]);
+        const left = readSnapshots(file);
+        writeSnapshots(file, [], [ 'a 1' ]);
+
+        expect([ left, existsSync(file) ]).toEqual([{ 'a 1': '1' }, false ]);
+    });
+
+    test('should not create a file when there is nothing to write or remove', () => {
+        const file = join(mkdtempSync(join(tmpdir(), 'xjet-snap-')), 'a.spec.ts.snap');
+
+        expect([ writeSnapshots(file, []), existsSync(file) ]).toEqual([{ written: [], updated: [] }, false ]);
     });
 
     test('should read nothing from a file that does not exist', () => {

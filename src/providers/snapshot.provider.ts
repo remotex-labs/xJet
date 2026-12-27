@@ -10,7 +10,7 @@ import type { SnapshotEntryInterface } from '@components/interfaces/protocol-com
  */
 
 import { basename, dirname, join } from 'path';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 
 /**
  * The call whose argument an inline snapshot is written into.
@@ -60,30 +60,41 @@ export function readSnapshots(file: string): Record<string, string> {
 }
 
 /**
- * Merges snapshots into a snapshot file, which is created when it does not exist.
+ * Merges snapshots into a snapshot file, which is created when it does not exist, and removes obsolete ones.
  *
  * @param file - The absolute path of the snapshot file
  * @param entries - The snapshots that a suite wrote or rewrote
+ * @param remove - The keys to delete, the obsolete snapshots that `-u` removes
  * @returns The keys that were new, and the keys that already had a snapshot
  *
  * @remarks
  * The keys are sorted, so the file stays the same however the tests ran.
+ * Nothing is written when there is nothing to change, and a file left without snapshots is deleted.
  *
  * @example
  * ```ts
  * writeSnapshots(file, [{ key: 'math > adds 1', value: '3' }]); // { written: [ 'math > adds 1' ], updated: [] }
+ * writeSnapshots(file, [], [ 'math > old 1' ]);                 // { written: [], updated: [] }, without math > old 1
  * ```
  *
  * @since 2.0.0
  */
 
-export function writeSnapshots(file: string, entries: Array<SnapshotEntryInterface>): { written: Array<string>; updated: Array<string> } {
+export function writeSnapshots(file: string, entries: Array<SnapshotEntryInterface>, remove: Array<string> = []): { written: Array<string>; updated: Array<string> } {
+    if (!entries.length && !remove.length) return { written: [], updated: [] };
+
     const snapshots = readSnapshots(file);
     const updated = entries.filter(entry => entry.key in snapshots).map(entry => entry.key);
     for (const { key, value } of entries) snapshots[key] = value;
+    for (const key of remove) delete snapshots[key];
 
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, `${ JSON.stringify(Object.fromEntries(Object.entries(snapshots).sort(([ a ], [ b ]) => a.localeCompare(b))), null, 4) }\n`);
+    const sorted = Object.entries(snapshots).sort(([ a ], [ b ]) => a.localeCompare(b));
+    if (sorted.length) {
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, `${ JSON.stringify(Object.fromEntries(sorted), null, 4) }\n`);
+    } else {
+        rmSync(file, { force: true });
+    }
 
     return { written: entries.map(entry => entry.key).filter(key => !updated.includes(key)), updated };
 }
