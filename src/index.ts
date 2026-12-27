@@ -218,22 +218,26 @@ declare global {
     const afterEach: HookDirectiveType;
 
     /**
-     * Fails the running test with a message.
+     * Fails the running test, with a message or an error.
      *
-     * @param message - The message, `fail() was called.` by default
+     * @param error - The reason: a message, an error, or any value, `fail() was called.` by default
      *
      * @remarks
-     * It throws an error named `FailError`, so the code after it never runs.
+     * It always throws, so the code after it never runs.
+     * An error, such as one that a `catch` caught, is thrown as it is, so the test keeps its type, message, and stack.
+     * A message, or any other value formatted as `console.log` prints it, becomes an error named `FailError`.
      *
      * @example
      * ```ts
-     * test('reads', () => fail('not written yet')); // fails with not written yet
+     * test('reads', () => fail('not written yet'));         // fails with not written yet
+     * test('loads', () => fail(new TypeError('no config'))); // fails with that TypeError
+     * test('saves', () => fail({ status: 500 }));           // fails with { status: 500 }
      * ```
      *
      * @since 2.0.0
      */
 
-    function fail(message?: string): never;
+    function fail(error?: unknown): never;
 }
 
 /**
