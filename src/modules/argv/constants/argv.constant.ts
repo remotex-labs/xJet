@@ -85,6 +85,15 @@ export const ArgsDefaultOptions: Record<string, Options> = {
         requiresArg: true,
         coerce: toNamePaths
     },
+    changed: {
+        describe: 'Run only the specs that uncommitted changes affect, by the files that each spec bundles',
+        type: 'boolean'
+    },
+    changedSince: {
+        describe: 'Run only the specs that the changes since a git ref affect, such as main',
+        type: 'string',
+        requiresArg: true
+    },
     reporter: {
         describe: 'Reporter: default, json, junit, teamcity, or the path of a reporter module',
         alias: 'r',
@@ -134,6 +143,10 @@ export const ArgsDefaultOptions: Record<string, Options> = {
     verbose: {
         describe: 'List every test and keep xJet and Node.js frames in stack traces',
         alias: 'v',
+        type: 'boolean'
+    },
+    noStackTrace: {
+        describe: 'Leave the stack frames out of failures, keeping the message and the code frame',
         type: 'boolean'
     },
     randomize: {

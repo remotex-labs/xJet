@@ -146,6 +146,14 @@ describe('ArgvModule', () => {
             expect(parse('-u').updateSnapshot).toBe(true);
         });
 
+        test('should read --noStackTrace as a boolean', () => {
+            expect(parse('--noStackTrace').noStackTrace).toBe(true);
+        });
+
+        test('should read --changed as a boolean and --changedSince as the ref that it names', () => {
+            expect([ parse('--changed').changed, parse('--changedSince', 'main').changedSince ]).toEqual([ true, 'main' ]);
+        });
+
         test('should leave coverage off without any coverage flag', () => {
             expect(parse('-b').coverage).toBeUndefined();
         });
