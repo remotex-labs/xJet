@@ -18,7 +18,7 @@ import { COVERAGE_EXCLUDE } from '@constants/coverage.constant';
  * The package that instruments the sources and writes the coverage reports.
  *
  * @remarks
- * It is an optional peer of xJet, installed on its own, so a run without coverage never loads it.
+ * It is a dependency of xJet, so it installs with it, and a run without coverage never loads it.
  *
  * @example
  * ```ts
@@ -100,11 +100,9 @@ export class CoverageModule {
      * @param name - The package to load, `@remotex-labs/xjet-coverage`
      * @returns The coverage of the run, or `undefined` when coverage is off
      *
-     * @throws Error - When coverage is on and the package is not installed, with the command that installs it
-     *
      * @remarks
-     * The package loads only when `coverage` is on.
-     * An import error of any other kind, or one about another module, is thrown as it is.
+     * The package is a dependency of xJet, and it loads only when `coverage` is on,
+     * so a run without coverage never reads it.
      * Each call replaces {@link CoverageModule.service}.
      *
      * @example
@@ -119,13 +117,7 @@ export class CoverageModule {
         const { coverage: enabled, files, coverageInclude, coverageExclude, coverageReporters, coverageDirectory, coverageThreshold, coverageAll } = this.config;
         if (!enabled) return this.service = undefined;
 
-        let coverage: typeof Coverage;
-        try {
-            coverage = await import(name);
-        } catch (error) {
-            if ((<NodeJS.ErrnoException> error).code !== 'ERR_MODULE_NOT_FOUND' || !(<Error> error).message.includes(name)) throw error;
-            throw new Error(`Coverage needs the ${ name } package. Install it next to xJet: npm install -D ${ name }`);
-        }
+        const coverage: typeof Coverage = await import(name);
 
         return this.service = new coverage.CoverageService({
             include: coverageInclude,
