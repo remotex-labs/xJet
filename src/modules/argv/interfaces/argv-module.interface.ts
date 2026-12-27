@@ -193,6 +193,39 @@ export interface ArgumentsInterface extends BaseArgumentsInterface {
     exact?: Array<Array<string>>;
 
     /**
+     * Whether to run only the specs that the uncommitted changes of the git repository affect.
+     *
+     * @remarks
+     * A spec runs when it changed, or when a file that it bundles changed,
+     * counting the staged, the unstaged, and the untracked files.
+     *
+     * @example
+     * ```ts
+     * args.changed; // true for --changed
+     * ```
+     *
+     * @since 2.0.0
+     */
+
+    changed?: boolean;
+
+    /**
+     * The git ref to compare with, which runs only the specs that the changes since it affect.
+     *
+     * @remarks
+     * The changes cover the commits after the ref and the uncommitted files, as {@link ArgumentsInterface.changed} counts them.
+     *
+     * @example
+     * ```ts
+     * args.changedSince; // 'main' for --changedSince main
+     * ```
+     *
+     * @since 2.0.0
+     */
+
+    changedSince?: string;
+
+    /**
      * The reporter: `default`, `json`, `junit`, or the path of a reporter module.
      *
      * @example
@@ -295,6 +328,23 @@ export interface ArgumentsInterface extends BaseArgumentsInterface {
      */
 
     verbose?: boolean;
+
+    /**
+     * Whether to leave the stack frames out of failures, in every reporter.
+     *
+     * @remarks
+     * The message and the code frame of the failure stay, so a failure still shows what broke and where,
+     * which keeps a CI log or a JUnit report short when many tests fail.
+     *
+     * @example
+     * ```ts
+     * args.noStackTrace; // true for --noStackTrace
+     * ```
+     *
+     * @since 2.0.0
+     */
+
+    noStackTrace?: boolean;
 
     /**
      * Whether to shuffle the test order inside each describe.
