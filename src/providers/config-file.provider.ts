@@ -65,13 +65,16 @@ export function configFileProvider(path: string, argv: Array<string> = process.a
  * @param args - The parsed command line
  * @returns The resolved configuration
  *
- * @throws Error - When a value of the file is invalid, with the message that the same flag would give
+ * @throws Error - When a value of the file is invalid, with the message that the same flag would give,
+ * when no test runner has the name of `runner`, or when `debug` has several test runners to choose from
  *
  * @remarks
  * A key of the file that is the alias of a flag, such as Jest's `collectCoverageFrom`, counts as the flag's own name.
  * The defaults and the file's values go through the coerce functions of the flags,
  * so a bad number fails as it does on the command line.
  * Only the flags that were typed override the file, and `build` merges key by key.
+ * `runner` keeps only the test runner of that name.
+ * `debug` needs a single test runner when there are any, and runs one suite at a time.
  *
  * @example
  * ```ts
@@ -104,7 +107,16 @@ export function resolveConfig(file: xJetConfig, args: ArgumentsInterface): Confi
         if (key in ArgsDefaultOptions && key !== 'config' && value !== undefined) config[key] = value;
     }
 
-    return <ConfigInterface> { ...config, paths: args.paths };
+    const resolved = <ConfigInterface> { ...config, paths: args.paths };
+    if (resolved.runner !== undefined) {
+        resolved.testRunners = (resolved.testRunners ?? []).filter(runner => runner.name === resolved.runner);
+        if (!resolved.testRunners.length) throw new Error(`No test runner is named "${ resolved.runner }".`);
+    }
+
+    if (resolved.debug && (resolved.testRunners?.length ?? 0) > 1) throw new Error('--debug runs on one test runner. Pick it with --runner <name>.');
+    if (resolved.debug) resolved.parallel = 1;
+
+    return resolved;
 }
 
 /**
