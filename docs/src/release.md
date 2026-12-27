@@ -34,7 +34,8 @@ xjet src --coverage --randomize
 - **Added**: [`--seed`](configuration/cli#randomized-order) reproduces a randomized order, and the summary prints the seed.
 - **Added**: [`--clearMocks`, `--resetMocks`, and `--restoreMocks`](configuration/cli#options) clean every mock before each test.
 - **Added**: [Custom reporters](configuration/output#custom-reporters) are classes with optional
-  `start`, `suiteStart`, `testStart`, `testEnd`, `log`, `suiteEnd`, and `end` methods.
+  `start`, `suiteStart`, `describeStart`, `describeEnd`, `testStart`, `testEnd`, `log`, `suiteEnd`, and `end` methods.
+  Each suite result lists its `describes` with their durations, and the `json` report includes them.
 - **Added**: [Watch mode](configuration/cli#watch-mode) reruns only the specs that bundle a changed file, picks up new spec files,
   reloads on a config change, and takes single-key shortcuts.
 - **Added**: [`encodeError`, `encodeEvent`, and `decodeEvent`](configuration/runners#helpers) for remote runners.
@@ -48,6 +49,13 @@ xjet src --coverage --randomize
 - **Added**: [`-u`, `--updateSnapshot`](configuration/cli#options) rewrites the snapshots that do not match, and the summary counts
   the snapshots written and updated.
 - **Added**: The [`teamcity` reporter](configuration/output#teamcity) prints service messages, so IntelliJ IDEA and TeamCity build a live test tree.
+  A test starts in the tree as it starts running, its logs attach to it, todo and skipped tests carry `metainfo` for the xJet plugin,
+  and a failed comparison opens in the IDE's diff viewer.
+- **Added**: An error's [`cause` chain and the errors of an `AggregateError`](configuration/output#default) print under it as `Caused by:`, each with its own stack.
+- **Added**: [`--noStackTrace`](configuration/cli#options) leaves the stack out of failures and keeps the message and the code frame.
+- **Added**: [`--changed` and `--changedSince <ref>`](configuration/cli#changed-files) run only the specs that git changes affect,
+  by the files that each spec bundles.
+- **Added**: A spec that does not build shows each esbuild error with its notes and the code frame of its place.
 - **Added**: [`xJet.spyOn(target, key, 'get' | 'set')`](mocks/spy#getters-and-setters) spies on one accessor of a property, as in Jest.
 - **Added**: [`xJet.stripAnsi(text)`](mocks/stubs#comparing-terminal-output) removes ANSI escape sequences from captured output.
 - **Added**: After its last test, a suite [waits for the timers it left running](tests/test#work-left-running-after-a-test), up to the timeout,
