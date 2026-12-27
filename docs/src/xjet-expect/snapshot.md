@@ -106,7 +106,8 @@ The snapshot matchers do not take `.not`, `.resolves`, or `.rejects`, as in Jest
 ## Remote runners
 
 Snapshots work on [remote runners](../configuration/runners) too: the suite sends the snapshots it wrote back with its
-events, and the main process writes every file, so the remote environment needs no access to the project.
+events, along with the keys of its [obsolete snapshots](#obsolete-snapshots), and the main process writes and cleans every file,
+so the remote environment needs no access to the project.
 
 ## See also
 

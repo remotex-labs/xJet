@@ -52,6 +52,8 @@ A log written in a `beforeAll` or `afterAll` hook carries the name of its descri
 What a spec writes straight to `process.stdout` or `process.stderr` becomes a log of its suite too,
 at the `info` and `warn` levels, with an empty name and no location.
 It prints in the suite's block like any log, so it never draws over the live report, and `--logLevel` filters it.
+A local [debugged](configuration/cli#debugging) run executes the spec in the main process, where these writes go straight to the terminal,
+while its `console` calls still become logs.
 
 The [`teamcity` reporter](configuration/output#teamcity) attaches each log of a running test to that test, as its output in the IDE.
 The `json` reporter includes the logs in each suite's `logs` array, and a [custom reporter](configuration/output#custom-reporters)

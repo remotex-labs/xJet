@@ -86,6 +86,7 @@ test.each([ 1, 2 ])('emits %d', (value, done) => {
 
 The third argument overrides the default timeout for one test. The timeout runs on the real timers, so
 [fake timers](../mocks/timer) cannot stop or extend it.
+[`--debug`](../configuration/cli#debugging) turns the timeouts of tests and hooks off, so a test can stay paused at a breakpoint.
 
 ```ts
 test('slow import', async () => {

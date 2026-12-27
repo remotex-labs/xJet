@@ -82,6 +82,8 @@ A suite ends when its last event arrives. It fails with the reason when the runn
 | No last event within `dispatchTimeout` | The suite fails with `The runner "sandbox" did not finish the suite within ... ms.` |
 | The environment reports an error | The runner hands back `encodeError(error, suiteId)`, and the suite fails with that error at once. See [Helpers](#helpers). |
 
+A [debugged](#debugging) run waits for `connect` and for each suite without either timeout.
+
 ::: tip 🗺️ Run the script under `path`
 Give the script the `path` that `dispatch` receives as its filename, as `new Script(code, { filename: path })` does.
 xJet maps stack traces and test locations back to your TypeScript through it.
