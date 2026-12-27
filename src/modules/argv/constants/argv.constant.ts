@@ -140,6 +140,15 @@ export const ArgsDefaultOptions: Record<string, Options> = {
         alias: 'w',
         type: 'boolean'
     },
+    debug: {
+        describe: 'Debug the specs: inline source maps, no timeouts, and one suite at a time',
+        type: 'boolean'
+    },
+    runner: {
+        describe: 'Run the suites only on the test runner with this name',
+        type: 'string',
+        requiresArg: true
+    },
     verbose: {
         describe: 'List every test and keep xJet and Node.js frames in stack traces',
         alias: 'v',

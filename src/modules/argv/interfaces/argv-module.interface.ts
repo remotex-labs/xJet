@@ -317,6 +317,38 @@ export interface ArgumentsInterface extends BaseArgumentsInterface {
     watch?: boolean;
 
     /**
+     * Whether to debug the specs, so a debugger can stop at breakpoints in the TypeScript sources.
+     *
+     * @remarks
+     * Each suite carries its source map inline, tests and hooks never time out, and one suite runs at a time.
+     * Without remote runners, the suites run in the main process, so a debugger attached to it reaches them,
+     * and an attached inspector turns the mode on unless `--no-debug` turns it off.
+     * With remote runners, it needs one of them, picked with {@link ArgumentsInterface.runner} when there are several.
+     *
+     * @example
+     * ```ts
+     * args.debug; // true for --debug
+     * ```
+     *
+     * @since 2.0.0
+     */
+
+    debug?: boolean;
+
+    /**
+     * The name of the test runner that runs the suites, which leaves the other runners of the config out.
+     *
+     * @example
+     * ```ts
+     * args.runner; // 'sandbox' for --runner sandbox
+     * ```
+     *
+     * @since 2.0.0
+     */
+
+    runner?: string;
+
+    /**
      * Whether to list every test and keep xJet and Node.js frames in stack traces.
      *
      * @example

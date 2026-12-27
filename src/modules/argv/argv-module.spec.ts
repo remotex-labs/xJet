@@ -146,6 +146,10 @@ describe('ArgvModule', () => {
             expect(parse('-u').updateSnapshot).toBe(true);
         });
 
+        test('should read --debug as a boolean and --runner as the name of a runner', () => {
+            expect([ parse('--debug').debug, parse('--runner', 'sandbox').runner ]).toEqual([ true, 'sandbox' ]);
+        });
+
         test('should read --noStackTrace as a boolean', () => {
             expect(parse('--noStackTrace').noStackTrace).toBe(true);
         });
