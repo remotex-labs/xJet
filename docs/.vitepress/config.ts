@@ -22,7 +22,7 @@ export default defineVersionedConfig({
         ]
     ],
     versionsConfig: {
-        current: 'v2.0.x',
+        current: 'v2.1.x',
         versionSwitcher: false
     },
     themeConfig: {
@@ -40,6 +40,58 @@ export default defineVersionedConfig({
 
         sidebar: {
             root: [
+                { text: 'Getting Started', link: '/guide' },
+                { text: 'Release Notes', link: '/release' },
+                { text: 'Log', link: '/log' },
+                {
+                    text: 'Configuration',
+                    collapsed: false,
+                    items: [
+                        { text: 'CLI Options', link: '/configuration/cli' },
+                        { text: 'Configuration File', link: '/configuration/file' },
+                        { text: 'Reporters', link: '/configuration/output' },
+                        { text: 'Coverage', link: '/configuration/coverage' },
+                        { text: 'Remote Runners', link: '/configuration/runners' }
+                    ]
+                },
+                {
+                    text: 'Test files',
+                    collapsed: false,
+                    items: [
+                        { text: 'Tests', link: '/tests/test' },
+                        { text: 'Describe', link: '/tests/describe' },
+                        { text: 'Hooks', link: '/tests/hooks' },
+                        { text: 'Each', link: '/tests/each' }
+                    ]
+                },
+                {
+                    text: 'Mocks',
+                    collapsed: false,
+                    items: [
+                        { text: 'Function', link: '/mocks/fn' },
+                        { text: 'Mock', link: '/mocks/mock' },
+                        { text: 'Spy', link: '/mocks/spy' },
+                        { text: 'Stubs', link: '/mocks/stubs' },
+                        { text: 'Timer', link: '/mocks/timer' }
+                    ]
+                },
+                {
+                    text: 'Matchers',
+                    collapsed: false,
+                    items: [
+                        { text: 'Equality', link: '/xjet-expect/equality' },
+                        { text: 'Number', link: '/xjet-expect/number' },
+                        { text: 'String', link: '/xjet-expect/string' },
+                        { text: 'Object', link: '/xjet-expect/object' },
+                        { text: 'Functions', link: '/xjet-expect/functions' },
+                        { text: 'Mock', link: '/xjet-expect/mock' },
+                        { text: 'Asymmetric', link: '/xjet-expect/asymmetric' },
+                        { text: 'Snapshot', link: '/xjet-expect/snapshot' },
+                        { text: 'Modifiers', link: '/xjet-expect/modifiers' }
+                    ]
+                }
+            ],
+            'v2.0.x': [
                 { text: 'Getting Started', link: '/guide' },
                 { text: 'Release Notes', link: '/release' },
                 { text: 'Log', link: '/log' },
