@@ -66,7 +66,7 @@ For the global types, add the package to the `types` of your `tsconfig.json`:
 npx xjet                 # every spec in the project
 npx xjet src/parser      # the specs in one folder
 npx xjet -f "add"        # only tests whose full name matches a regex
-npx xjet --coverage      # with a coverage report, after installing @remotex-labs/xjet-coverage
+npx xjet --coverage      # with a coverage report
 npx xjet --watch         # rerun specs when their files change
 ```
 
