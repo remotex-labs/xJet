@@ -59,6 +59,23 @@ describe('configFileProvider', () => {
         expect(config.testRunners![0]).toMatchObject({ name: 'sandbox', connect: expect.any(Function) });
     });
 
+    test('should keep only the runner that --runner names, and reject a name that no runner has', () => {
+        const file = 'class Runner { constructor(name) { this.name = name; } connect() {} dispatch() {} }\n'
+            + 'export default { testRunners: [ new Runner("a"), new Runner("b") ] };';
+
+        expect(load(file, '--runner', 'b').config.testRunners!.map(runner => runner.name)).toEqual([ 'b' ]);
+        expect(() => load(file, '--runner', 'c')).toThrow('No test runner is named "c".');
+    });
+
+    test('should debug one suite at a time, on a single test runner', () => {
+        const file = 'class Runner { constructor(name) { this.name = name; } connect() {} dispatch() {} }\n'
+            + 'export default { testRunners: [ new Runner("a"), new Runner("b") ] };';
+
+        expect(load('export default {};', '--debug').config).toMatchObject({ debug: true, parallel: 1 });
+        expect(() => load(file, '--debug')).toThrow('--debug runs on one test runner. Pick it with --runner <name>.');
+        expect(load(file, '--debug', '--runner', 'a').config.testRunners).toHaveLength(1);
+    });
+
     test('should read a key of the file that is the alias of a flag, such as Jest\'s collectCoverageFrom, as the flag', () => {
         const { config } = load('export default { collectCoverageFrom: [ "lib/**" ] };');
 
