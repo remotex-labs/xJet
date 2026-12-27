@@ -15,7 +15,7 @@ import type { RunnerEventType, SuiteResultInterface, SummaryInterface } from '@s
 
 import { readFileSync } from 'fs';
 import { pathToFileURL } from 'url';
-import { dirname, relative } from 'path';
+import { dirname, relative, resolve } from 'path';
 import { Subject } from '@remotex-labs/xobservable';
 import { StackProvider } from '@providers/stack.provider';
 import { decodeEvent } from '@components/protocol.component';
@@ -378,7 +378,7 @@ export class RunnerService extends Subject<RunnerEventType> {
         const level = SEVERITY[this.config.logLevel] ?? SEVERITY.info;
         const stack = new StackProvider(spec.map, file, this.config.verbose, offset);
         const nodes = new Map<number, { name: string; parent: number; describe: boolean; line: number; column: number }>();
-        const result: SuiteResultInterface = { source, runner: name, tests: [], errors: [], logs: [], duration: 0, failed: false };
+        const result: SuiteResultInterface = { source, runner: name, tests: [], describes: [], errors: [], logs: [], duration: 0, failed: false };
         const path = (id: number): Array<string> => {
             const names: Array<string> = [];
             for (let node = nodes.get(id); node; node = nodes.get(node.parent)) names.unshift(node.name);
@@ -392,12 +392,17 @@ export class RunnerService extends Subject<RunnerEventType> {
             handle: (event: EventType): void => {
                 if (event.kind === EventKind.Start) {
                     nodes.set(event.id, { name: event.name, parent: event.parent, describe: Boolean(event.describe), line: event.line, column: event.column });
-                    if (!event.describe) this.next({ kind: 'testStart', source, path: path(event.parent), name: event.name, runner: name });
+                    const started = { path: path(event.parent), name: event.name, location: stack.position(event.line - offset, event.column) };
+                    if (event.describe) this.next({ kind: 'describeStart', source, describe: started, runner: name });
+                    else this.next({ kind: 'testStart', source, test: { ...started, ...event.todo ? { status: 'todo' } : event.skip ? { status: 'skipped' } : {} }, runner: name });
                 } else if (event.kind === EventKind.End) {
                     const node = nodes.get(event.id);
                     if (node?.describe) {
                         const where = path(event.id).join(' > ');
+                        const describe = { path: path(node.parent), name: node.name, duration: event.duration, location: stack.position(node.line - offset, node.column) };
+                        result.describes.push(describe);
                         result.errors.push(...event.errors.map(error => stack.resolve({ ...error, message: `In afterAll of "${ where }": ${ error.message }` })));
+                        this.next({ kind: 'describeEnd', source, describe, runner: name });
                     } else if (node) {
                         const test: TestResultInterface = {
                             path: path(node.parent),
@@ -447,21 +452,27 @@ export class RunnerService extends Subject<RunnerEventType> {
  * Turns the build error of a spec into the error of its suite.
  *
  * @param error - The esbuild failure
- * @returns The error, with the path of the spec in front of each message line
+ * @returns The error, with the place and the notes of each esbuild message, and a stack frame for each place
  *
  * @remarks
  * Each esbuild message with a location starts with its place:
  * the file, relative to the working directory, then its line and its column.
+ * Its notes follow on their own lines, such as the place where a duplicate name was declared first.
+ * Each place also becomes a frame of the stack, so every reporter shows the code around it and links to it.
  * An error without esbuild messages keeps its own message.
  *
  * @since 2.0.0
  */
 
 function toPayload(error: Error): ErrorPayloadInterface {
-    const { errors } = <{ errors?: Array<{ text: string; location?: { file: string; line: number; column: number } | null }> }> error;
-    const lines = errors?.map(({ text, location }) => location ? `${ relative(process.cwd(), location.file) }:${ location.line }:${ location.column + 1 } ${ text }` : text);
+    type LocationType = { file: string; line: number; column: number } | null;
+    const { errors = [] } = <{ errors?: Array<{ text: string; location?: LocationType; notes?: Array<{ text: string; location?: LocationType }> }> }> error;
 
-    return { name: 'BuildError', message: lines?.join('\n') || error.message, stack: '' };
+    const place = (location?: LocationType): string => location ? `${ relative(process.cwd(), location.file) }:${ location.line }:${ location.column + 1 } ` : '';
+    const lines = errors.flatMap(({ text, location, notes = [] }) => [ `${ place(location) }${ text }`, ...notes.map(note => `  ${ place(note.location) }${ note.text }`) ]);
+    const frames = errors.flatMap(({ location }) => location ? [ `    at ${ resolve(process.cwd(), location.file) }:${ location.line }:${ location.column + 1 }` ] : []);
+
+    return { name: 'BuildError', message: lines.join('\n') || error.message, stack: frames.length ? [ 'BuildError', ...frames ].join('\n') : '' };
 }
 
 /**
