@@ -62,7 +62,7 @@ describe('ReportsModule', () => {
             const result = <any> { source: 'a', tests: [], errors: [], logs: [], duration: 1, failed: false };
             runner.next({ kind: 'start', sources: [ 'a' ] });
             runner.next({ kind: 'suiteStart', source: 'a' });
-            runner.next({ kind: 'testStart', source: 'a', path: [ 'd' ], name: 't' });
+            runner.next({ kind: 'testStart', source: 'a', test: { path: [ 'd' ], name: 't' } });
             runner.next({ kind: 'testEnd', source: 'a', test });
             runner.next({ kind: 'coverage', source: 'a', files: [] });
             runner.next({ kind: 'suiteEnd', result });
@@ -70,7 +70,7 @@ describe('ReportsModule', () => {
             expect(calls).toEqual([
                 [ 'start', [[ 'a' ]]],
                 [ 'suiteStart', [ 'a', undefined ]],
-                [ 'testStart', [ 'a', [ 'd' ], 't', undefined ]],
+                [ 'testStart', [ 'a', { path: [ 'd' ], name: 't' }, undefined ]],
                 [ 'testEnd', [ 'a', test, undefined ]],
                 [ 'suiteEnd', [ result ]]
             ]);
@@ -84,6 +84,17 @@ describe('ReportsModule', () => {
             runner.next({ kind: 'log', source: 'a', entry });
 
             expect(log).toHaveBeenCalledWith('a', entry, undefined);
+        });
+
+        test('should hand the start and the end of each describe block to a reporter that takes them', async () => {
+            const reporter = await module.load(runner);
+            reporter.describeStart = xJet.fn();
+            reporter.describeEnd = xJet.fn();
+            runner.next({ kind: 'describeStart', source: 'a', describe: { path: [], name: 'd' }, runner: 'sandbox' });
+            runner.next({ kind: 'describeEnd', source: 'a', describe: { path: [], name: 'd', duration: 3 } });
+
+            expect(reporter.describeStart).toHaveBeenCalledWith('a', { path: [], name: 'd' }, 'sandbox');
+            expect(reporter.describeEnd).toHaveBeenCalledWith('a', { path: [], name: 'd', duration: 3 }, undefined);
         });
 
         test('should hand the runner of a remote suite to the reporter', async () => {

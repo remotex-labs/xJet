@@ -68,14 +68,15 @@ export class JsonReporter implements ReporterInterface {
      */
 
     end(summary: SummaryInterface): void {
+        const stack = !this.config.noStackTrace;
         writeReport(this.config, JSON.stringify({
             ...summary,
             suites: summary.suites.map(suite => ({
                 ...suite,
                 file: short(suite.source),
-                errors: suite.errors.map(plainError),
+                errors: suite.errors.map(error => plainError(error, stack)),
                 logs: suite.logs.map(log => ({ ...log, message: strip(log.message) })),
-                tests: suite.tests.map(test => ({ ...test, errors: test.errors.map(plainError) }))
+                tests: suite.tests.map(test => ({ ...test, errors: test.errors.map(error => plainError(error, stack)) }))
             }))
         }, null, 2));
     }

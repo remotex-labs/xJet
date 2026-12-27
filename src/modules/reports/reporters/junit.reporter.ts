@@ -78,7 +78,7 @@ export class JunitReporter implements ReporterInterface {
         const xml = [
             '<?xml version="1.0" encoding="UTF-8"?>',
             `<testsuites${ xmlAttributes({ name: 'xJet', tests: total, failures: tests.failed, errors, skipped, time: seconds(summary.duration) }) }>`,
-            ...summary.suites.map(suite),
+            ...summary.suites.map(result => suite(result, !this.config.noStackTrace)),
             '</testsuites>'
         ];
 
@@ -90,6 +90,7 @@ export class JunitReporter implements ReporterInterface {
  * Converts one suite to a `testsuite` element.
  *
  * @param result - The suite result
+ * @param stack - Whether the failures list their frames
  * @returns The XML
  *
  * @remarks
@@ -100,7 +101,7 @@ export class JunitReporter implements ReporterInterface {
  * @since 2.0.0
  */
 
-function suite(result: SuiteResultInterface): string {
+function suite(result: SuiteResultInterface, stack: boolean): string {
     const file = short(result.source);
     const count = (status: string): number => result.tests.filter(test => test.status === status).length;
     const skipped = count('skipped') + count('todo');
@@ -125,12 +126,12 @@ function suite(result: SuiteResultInterface): string {
             time: seconds(test.duration)
         }) }`;
         if (test.status === 'passed') lines.push(`${ head } />`);
-        else if (test.status === 'failed') lines.push(`${ head }>${ test.errors.map(error => issue(error, 'failure')).join('') }</testcase>`);
+        else if (test.status === 'failed') lines.push(`${ head }>${ test.errors.map(error => issue(error, 'failure', stack)).join('') }</testcase>`);
         else lines.push(`${ head }><skipped message="${ test.status === 'todo' ? 'TODO' : 'Skipped' }" /></testcase>`);
     }
 
     if (result.errors.length) {
-        const errors = result.errors.map(error => issue(error, 'error')).join('');
+        const errors = result.errors.map(error => issue(error, 'error', stack)).join('');
         lines.push(`<testcase${ xmlAttributes({ classname: classname(result.runner, [], file), name: file, file, time: '0.000' }) }>${ errors }</testcase>`);
     }
 
@@ -144,6 +145,7 @@ function suite(result: SuiteResultInterface): string {
  *
  * @param error - The error
  * @param tag - The element name
+ * @param stack - Whether the body lists the frames
  * @returns The XML
  *
  * @remarks
@@ -153,11 +155,11 @@ function suite(result: SuiteResultInterface): string {
  * @since 2.0.0
  */
 
-function issue(error: ResolvedErrorInterface, tag: 'failure' | 'error'): string {
+function issue(error: ResolvedErrorInterface, tag: 'failure' | 'error', stack: boolean): string {
     const message = escapeXml(strip(`${ error.name }: ${ error.message }`).split('\n')[0]);
 
     const code = error.frames[0] ? strip(codeFrame(error.frames[0])) : '';
-    const body = [ strip(error.message), code, plainError(error) ].filter(Boolean).join('\n\n');
+    const body = [ strip(error.message), code, plainError(error, stack) ].filter(Boolean).join('\n\n');
 
     return `<${ tag } message="${ message }" type="${ escapeXml(error.name) }">${ escapeXml(body) }</${ tag }>`;
 }

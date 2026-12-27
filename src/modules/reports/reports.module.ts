@@ -170,7 +170,9 @@ export class ReportsModule {
         switch (event.kind) {
             case 'start': return reporter?.start?.(event.sources);
             case 'suiteStart': return reporter?.suiteStart?.(event.source, event.runner);
-            case 'testStart': return reporter?.testStart?.(event.source, event.path, event.name, event.runner);
+            case 'describeStart': return reporter?.describeStart?.(event.source, event.describe, event.runner);
+            case 'describeEnd': return reporter?.describeEnd?.(event.source, event.describe, event.runner);
+            case 'testStart': return reporter?.testStart?.(event.source, event.test, event.runner);
             case 'testEnd': return reporter?.testEnd?.(event.source, event.test, event.runner);
             case 'log': return reporter?.log?.(event.source, event.entry, event.runner);
             case 'suiteEnd': return reporter?.suiteEnd?.(event.result);

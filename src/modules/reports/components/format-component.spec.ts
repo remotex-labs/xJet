@@ -136,6 +136,21 @@ describe('formatError', () => {
     test('should print only the name and message without frames', () => {
         expect(strip(formatError({ name: 'TypeError', message: 'bad', frames: [] }))).toBe('    TypeError: bad');
     });
+
+    test('should print each cause under a Caused by line', () => {
+        const cause = { name: 'Error', message: 'root', frames: [{ fn: '', file: join(process.cwd(), 'c.ts'), line: 5, column: 6 }] };
+
+        const text = strip(formatError({ name: 'Error', message: 'outer', frames: [], causes: [ cause ] }));
+
+        expect(text).toBe('    Error: outer\n    \n    Caused by: Error: root\n      at c.ts:5:6');
+    });
+
+    test('should leave the frames out without a stack trace, and keep the message', () => {
+        const frames = [{ fn: 'run', file: join(process.cwd(), 'missing.ts'), line: 1, column: 2 }];
+        const text = strip(formatError({ name: 'Error', message: 'boom', frames, causes: [{ name: 'Error', message: 'root', frames }] }, '', false));
+
+        expect(text).toBe('Error: boom\n\nCaused by: Error: root');
+    });
 });
 
 describe('formatLog', () => {
@@ -239,6 +254,10 @@ describe('formatSummary', () => {
         expect(lines[lines.length - 1]).toBe('Stopped after the first failure (--bail).');
         expect(lines).not.toContain('Ran all test suites.');
     });
+
+    test('should say that only the affected suites ran when changed files narrowed the run', () => {
+        expect(strip(formatSummary(summary(), true)).split('\n').at(-1)).toBe('Ran the test suites that the changed files affect.');
+    });
 });
 
 describe('writeReport', () => {
@@ -288,6 +307,18 @@ describe('plainError', () => {
 
     test('should print only the name and message without frames', () => {
         expect(plainError({ name: 'TypeError', message: 'bad', frames: [] })).toBe('TypeError: bad');
+    });
+
+    test('should add each cause with its frames', () => {
+        const cause = { name: 'Error', message: 'root', frames: [{ fn: 'connect', file: join(process.cwd(), 'c.ts'), line: 5, column: 6 }] };
+
+        expect(plainError({ name: 'Error', message: 'outer', frames: [], causes: [ cause ] })).toBe('Error: outer\nCaused by: Error: root\n    at connect (c.ts:5:6)');
+    });
+
+    test('should leave every frame out without a stack trace', () => {
+        const cause = { name: 'Error', message: 'root', frames: [{ fn: 'connect', file: join(process.cwd(), 'c.ts'), line: 5, column: 6 }] };
+
+        expect(plainError({ ...cause, message: 'outer', causes: [ cause ] }, false)).toBe('Error: outer\nCaused by: Error: root');
     });
 });
 

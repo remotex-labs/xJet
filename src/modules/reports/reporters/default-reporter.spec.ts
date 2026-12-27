@@ -55,7 +55,7 @@ describe('DefaultReporter', () => {
             const reporter = new DefaultReporter(DefaultConfiguration, stream);
             reporter.start([ source ]);
             reporter.suiteStart(source);
-            reporter.testStart(source, [ 'd' ], 'ok');
+            reporter.testStart(source, { path: [ 'd' ], name: 'ok' });
 
             expect(write).toHaveBeenCalledTimes(1);
             expect(strip(output())).toContain('Version: ');
@@ -132,7 +132,7 @@ describe('DefaultReporter', () => {
         test('should draw a footer with the running suite and the progress', () => {
             reporter.start([ source ]);
             reporter.suiteStart(source);
-            reporter.testStart(source, [ 'd' ], 'ok');
+            reporter.testStart(source, { path: [ 'd' ], name: 'ok' });
             (<any> reporter).redraw();
 
             const text = strip(output());

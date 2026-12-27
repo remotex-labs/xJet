@@ -4,6 +4,7 @@
 
 import type { ConfigInterface } from '@interfaces/configuration.interface';
 import type { ReporterInterface } from '@reports/interfaces/reports-module.interface';
+import type { TestStartInterface } from '@services/interfaces/runner-service.interface';
 import type { SuiteResultInterface, SummaryInterface, TestResultInterface } from '@services/interfaces/runner-service.interface';
 
 /**
@@ -304,8 +305,7 @@ export class DefaultReporter implements ReporterInterface {
      * Shows the test a suite is on.
      *
      * @param source - The spec file
-     * @param path - The names of the `describe` blocks around the test
-     * @param name - The test name
+     * @param test - The test, with the names of the `describe` blocks around it
      * @param runner - The remote runner of the suite
      *
      * @remarks
@@ -313,13 +313,13 @@ export class DefaultReporter implements ReporterInterface {
      *
      * @example
      * ```ts
-     * reporter.testStart(source, [ 'parser' ], 'reads 1'); // the footer shows '› parser › reads 1'
+     * reporter.testStart(source, { path: [ 'parser' ], name: 'reads 1' }); // the footer shows '› parser › reads 1'
      * ```
      *
      * @since 2.0.0
      */
 
-    testStart(source: string, path: Array<string>, name: string, runner?: string): void {
+    testStart(source: string, { path, name }: TestStartInterface, runner?: string): void {
         const suite = this.running.get(group(source, runner));
         if (suite) suite.current = [ ...path, name ].join(' › ');
     }
@@ -374,7 +374,7 @@ export class DefaultReporter implements ReporterInterface {
         this.done++;
         if (result.failed) this.failedSuites++;
         this.running.delete(group(result.source, result.runner));
-        this.write(`${ formatSuite(result, this.config.verbose) }\n`);
+        this.write(`${ formatSuite(result, this.config.verbose, !this.config.noStackTrace) }\n`);
     }
 
     /**
@@ -394,7 +394,7 @@ export class DefaultReporter implements ReporterInterface {
      */
 
     end(summary: SummaryInterface): void {
-        this.write(`\n${ formatSummary(summary) }\n`, false);
+        this.write(`\n${ formatSummary(summary, Boolean(this.config.changed || this.config.changedSince)) }\n`, false);
         this.stop();
     }
 

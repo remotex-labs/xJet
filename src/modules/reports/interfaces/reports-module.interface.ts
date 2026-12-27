@@ -4,6 +4,7 @@
 
 import type { ConfigInterface } from '@interfaces/configuration.interface';
 import type { SummaryInterface, TestResultInterface } from '@services/interfaces/runner-service.interface';
+import type { DescribeResultType, TestStartInterface } from '@services/interfaces/runner-service.interface';
 import type { LogEntryInterface, SuiteResultInterface } from '@services/interfaces/runner-service.interface';
 
 /**
@@ -62,20 +63,53 @@ export interface ReporterInterface {
     suiteStart?(source: string, runner?: string): void;
 
     /**
-     * Called when a test of a suite starts, with the names of the `describe` blocks around it.
+     * Called when a `describe` block starts to run, before its `beforeAll` hooks.
      *
      * @remarks
-     * The path lists the `describe` names outermost first, without the test name itself.
+     * The path lists the names of the blocks around it, outermost first, without its own name.
      *
      * @example
      * ```ts
-     * reporter.testStart?.(source, [ 'parser' ], 'reads 1'); // the test parser › reads 1 starts
+     * reporter.describeStart?.(source, { path: [], name: 'parser' }); // the block parser starts
      * ```
      *
      * @since 2.0.0
      */
 
-    testStart?(source: string, path: Array<string>, name: string, runner?: string): void;
+    describeStart?(source: string, describe: Omit<DescribeResultType, 'duration'>, runner?: string): void;
+
+    /**
+     * Called when a `describe` block ends, after its `afterAll` hooks, with its duration.
+     *
+     * @remarks
+     * An inner block ends before its parent, and an `afterAll` error of the block reaches {@link ReporterInterface.suiteEnd}.
+     *
+     * @example
+     * ```ts
+     * reporter.describeEnd?.(source, { path: [], name: 'parser', duration: 9.1 }); // parser took 9.1 ms
+     * ```
+     *
+     * @since 2.0.0
+     */
+
+    describeEnd?(source: string, describe: DescribeResultType, runner?: string): void;
+
+    /**
+     * Called when a test of a suite starts, before its hooks and its logs.
+     *
+     * @remarks
+     * The test holds the names of the `describe` blocks around it, outermost first, its name, and its location.
+     * A test that will not run, such as `test.todo`, starts too, with its `status` set.
+     *
+     * @example
+     * ```ts
+     * reporter.testStart?.(source, { path: [ 'parser' ], name: 'reads 1' }); // the test parser › reads 1 starts
+     * ```
+     *
+     * @since 2.0.0
+     */
+
+    testStart?(source: string, test: TestStartInterface, runner?: string): void;
 
     /**
      * Called when a test ends, with its result.
