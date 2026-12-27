@@ -20,6 +20,7 @@ import { constants, runInThisContext } from 'vm';
 import { parentPort, Worker } from 'worker_threads';
 import { mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { decodeEvent } from '@components/protocol.component';
+import { inlineSourceMap } from '@components/source-map.component';
 import { EventKind, LogLevel } from '@constants/protocol.constant';
 
 /**
@@ -114,6 +115,48 @@ export function runInWorker(
             resolve();
         });
     });
+}
+
+/**
+ * Runs the suite of a built spec in the main process, for a debugger attached to it.
+ *
+ * @param spec - The built spec
+ * @param options - The runtime options, without the file and offset
+ * @param format - The format of the bundle
+ * @param onEvent - Receives each event of the suite, decoded
+ * @returns A promise that resolves after the `done` event
+ *
+ * @remarks
+ * Debug mode runs one suite at a time without workers, so a debugger attached with `--inspect` reaches the specs,
+ * and the bundle carries its source map inline, so breakpoints bind to the TypeScript sources.
+ * The suite installs its globals in the main process, so every global that it added or changed is put back after it,
+ * which keeps the console of the reporters and starts the next suite clean.
+ * A global that a spec declared at its top level cannot be removed, and stays until the run ends.
+ *
+ * @example
+ * ```ts
+ * await runInProcess(spec, { suite: 1, timeout: 5000, debug: true }, 'cjs', event => session.handle(event));
+ * ```
+ *
+ * @see runWorker
+ * @since 2.0.0
+ */
+
+export async function runInProcess(
+    spec: BuiltSpecInterface, options: Omit<RuntimeOptionsInterface, 'file' | 'offset'>, format: 'cjs' | 'esm', onEvent: (event: EventType) => void
+): Promise<void> {
+    const saved = new Map(Reflect.ownKeys(globalThis).map(key => [ key, Reflect.getOwnPropertyDescriptor(globalThis, key)! ]));
+    const workerData = { options: { ...options, file: scriptFile(spec.path, format), offset: 0 }, path: spec.path, code: spec.code + inlineSourceMap(spec.map), format };
+
+    try {
+        await runWorker(workerData, data => {
+            const event = decodeEvent(data);
+            if (event) onEvent(event);
+        });
+    } finally {
+        for (const key of Reflect.ownKeys(globalThis)) if (!saved.has(key)) Reflect.deleteProperty(globalThis, key);
+        for (const [ key, descriptor ] of saved) if (descriptor.configurable) Reflect.defineProperty(globalThis, key, descriptor);
+    }
 }
 
 /**
