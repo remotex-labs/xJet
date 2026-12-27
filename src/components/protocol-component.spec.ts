@@ -86,8 +86,9 @@ describe('decodeEvent', () => {
         expect(Object.keys((<any> event).errors[1])).toEqual([ 'name', 'message', 'stack' ]);
     });
 
-    test('should read back a snapshot event, with a lone entry and a lone inline snapshot kept in their lists', () => {
-        const event: EventType = { kind: EventKind.Snapshot, suite: 2, entries: [{ key: 'a 1', value: '3' }], inline: [{ line: 4, column: 9, value: '"x"' }] };
+    test('should read back a snapshot event, with a lone entry, inline snapshot, and obsolete key kept in their lists', () => {
+        const inline = [{ line: 4, column: 9, value: '"x"' }];
+        const event: EventType = { kind: EventKind.Snapshot, suite: 2, entries: [{ key: 'a 1', value: '3' }], inline, obsolete: [ 'old 1' ] };
 
         expect(decodeEvent(encodeEvent(event))).toEqual(event);
     });
