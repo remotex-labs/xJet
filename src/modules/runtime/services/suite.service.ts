@@ -857,6 +857,7 @@ export class SuiteService {
      * A body that declares one more parameter than its arguments takes a `done` callback, which ends it.
      * Calling `done` with an error rejects, and so does a body that throws or returns a promise that rejects.
      * The timeout runs on the timer functions captured at construction, so fake timers do not affect it.
+     * A debugged run sets no timeout, so a body can stay paused at a breakpoint.
      *
      * @since 2.0.0
      */
@@ -866,7 +867,7 @@ export class SuiteService {
 
         try {
             await new Promise<void>((resolve, reject) => {
-                timer = this.timers.setTimeout(() => reject(timeoutError(timeout, what)), timeout);
+                if (!this.options.debug) timer = this.timers.setTimeout(() => reject(timeoutError(timeout, what)), timeout);
                 if (fn.length > args.length) return void fn(...args, (error?: unknown) => (error ? reject(error) : resolve()));
 
                 Promise.resolve(fn(...args)).then(() => resolve(), reject);

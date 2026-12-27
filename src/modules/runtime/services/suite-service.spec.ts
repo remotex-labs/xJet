@@ -170,6 +170,12 @@ describe('SuiteService', () => {
         expect(events.some(event => event.kind === EventKind.Snapshot)).toBe(false);
     });
 
+    test('should let a test run past its timeout in a debugged run', async () => {
+        const events = await run(({ test }) => test('slow', () => new Promise(resolve => setTimeout(resolve, 40)), 10), { debug: true });
+
+        expect(results(events).slow).toEqual([ TestStatus.Passed, []]);
+    });
+
     test('should fail a suite whose describe blocks hold no test', async () => {
         const events = await run(({ describe }: any) => describe('outer', () => describe('inner', () => undefined)));
 
