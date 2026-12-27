@@ -347,8 +347,11 @@ export function formatSummary(summary: SummaryInterface, changed = false): strin
         `${ xterm.bold('Time:'.padEnd(12)) } ${ duration(summary.duration) }`
     ];
 
-    const { written, updated } = summary.snapshots ?? { written: 0, updated: 0 };
-    const snapshots = [ written && `${ written } written`, updated && `${ updated } updated` ].filter(Boolean);
+    const { written = 0, updated = 0, obsolete = 0, removed = 0 } = summary.snapshots ?? {};
+    const snapshots = [
+        written && `${ written } written`, updated && `${ updated } updated`, removed && `${ removed } removed`,
+        obsolete && xterm.yellow(`${ obsolete } obsolete`) + xterm.gray(' (remove with -u)')
+    ].filter(Boolean);
     if (snapshots.length) lines.push(`${ xterm.bold('Snapshots:'.padEnd(12)) } ${ snapshots.join(', ') }`);
     if (summary.seed !== undefined) lines.push(`${ xterm.bold('Seed:'.padEnd(12)) } ${ summary.seed } ${ xterm.gray(`(rerun with --seed ${ summary.seed })`) }`);
     const closing = changed ? 'Ran the test suites that the changed files affect.' : 'Ran all test suites.';

@@ -255,6 +255,12 @@ describe('formatSummary', () => {
         expect(lines).not.toContain('Ran all test suites.');
     });
 
+    test('should count the obsolete snapshots with the flag that removes them, and the removed ones', () => {
+        const text = strip(formatSummary(summary({ snapshots: { written: 1, updated: 0, obsolete: 2, removed: 3 } })));
+
+        expect(text).toContain('Snapshots:   1 written, 3 removed, 2 obsolete (remove with -u)');
+    });
+
     test('should say that only the affected suites ran when changed files narrowed the run', () => {
         expect(strip(formatSummary(summary(), true)).split('\n').at(-1)).toBe('Ran the test suites that the changed files affect.');
     });
