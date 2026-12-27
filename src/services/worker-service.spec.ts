@@ -15,7 +15,7 @@ import { Worker } from 'worker_threads';
 import { encodeEvent } from '@components/protocol.component';
 import { EventKind, LogLevel } from '@constants/protocol.constant';
 import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'fs';
-import { runInWorker, runWorker, scriptFile } from '@services/worker.service';
+import { runInProcess, runInWorker, runWorker, scriptFile } from '@services/worker.service';
 
 /**
  * Tests
@@ -155,5 +155,27 @@ describe('runWorker', () => {
 
         expect((<any> globalThis).__ran).toBe(`file://${ file }`);
         expect(read(file, 'utf8')).toBe('globalThis.__ran = import.meta.url;');
+    });
+});
+
+describe('runInProcess', () => {
+    const done = [ ...encodeEvent({ kind: EventKind.Done, suite: 4, duration: 1, errors: [] }) ];
+
+    beforeEach(() => {
+        xJet.restoreAllMocks();
+        xJet.mock(readFileSync).mockImplementation(<any> ((path: unknown, ...rest: Array<unknown>) => String(path).endsWith('runtime.js')
+            ? `var __xJetRuntime = { install: (options, dispatch) => async collect => { await collect(); dispatch(new Uint8Array(${ JSON.stringify(done) })); } };`
+            : Reflect.apply(read, undefined, [ path, ...rest ])));
+    });
+
+    test('should run the suite in this process, hand over its events, and put back every global that it touched', async () => {
+        const events: Array<EventType> = [];
+        const original = console;
+        const url = (<any> globalThis).__xJetUrl;
+        const spec = <any> { path: join(tmpdir(), 'a.spec.ts'), code: 'globalThis.__leaked = 1; globalThis.console = "replaced";', map: '' };
+        await runInProcess(spec, { suite: 4, timeout: 50, debug: true }, 'cjs', event => events.push(event));
+
+        expect(events).toEqual([{ kind: EventKind.Done, suite: 4, duration: 1, errors: [] }]);
+        expect([ console, '__leaked' in globalThis, (<any> globalThis).__xJetUrl ]).toEqual([ original, false, url ]);
     });
 });
