@@ -10,9 +10,9 @@ import type { BuiltSpecInterface } from '@services/interfaces/transpiler-service
  */
 
 import { readFileSync } from 'fs';
-import { runInWorker } from '@services/worker.service';
 import { RunnerService } from '@services/runner.service';
 import { writeSnapshots } from '@providers/snapshot.provider';
+import { runInProcess, runInWorker } from '@services/worker.service';
 import { DefaultConfiguration } from '@constants/configuration.constant';
 import { encodeError, encodeEvent } from '@components/protocol.component';
 import { EventKind, LogLevel, TestStatus } from '@constants/protocol.constant';
@@ -83,6 +83,15 @@ describe('RunnerService', () => {
                 { written: 0, updated: 0, obsolete: 0, removed: 2 }
             ]);
             expect(write.mock.calls.map(call => call[2])).toEqual([[], [ 'old 1', 'old 2' ]]);
+        });
+
+        test('should run a debugged suite in this process instead of a worker', async () => {
+            const inProcess = xJet.mock(runInProcess).mockImplementation(<any> worker.getMockImplementation());
+            const summary = await new RunnerService(config({ debug: true })).run([ spec('/app/a.spec.ts') ]);
+
+            expect(worker).not.toHaveBeenCalled();
+            expect(inProcess.mock.calls[0][1]).toMatchObject({ debug: true });
+            expect(summary.tests).toMatchObject({ passed: 1, failed: 1 });
         });
 
         test('should tell every step to its subscribers, in order', async () => {
@@ -204,6 +213,15 @@ describe('RunnerService', () => {
                 disconnect: xJet.fn()
             };
         };
+
+        test('should end the script of a debugged suite with its source map and its name, and wait for it without a timeout', async () => {
+            const scripts: Array<string> = [];
+            const built = { ...spec('/app/a.spec.ts'), map: JSON.stringify({ version: 3, sources: [ 'a.ts' ], mappings: 'AAAA' }) };
+            const summary = await new RunnerService(config({ debug: true, testRunners: [{ ...runner('alpha', scripts), dispatchTimeout: 0 }] })).run([ built ]);
+
+            expect(summary.tests.passed).toBe(1);
+            expect(scripts[0]).toMatch(/\n\/\/# sourceMappingURL=data:application\/json;charset=utf-8;base64,\S+\n\/\/# sourceURL=\/app\/a\.spec\.ts\n$/);
+        });
 
         test('should run each spec once on every runner, count it once for each, and name the runner on each result', async () => {
             const scripts: Array<string> = [];

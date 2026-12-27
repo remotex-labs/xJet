@@ -19,8 +19,9 @@ import { dirname, relative, resolve } from 'path';
 import { Subject } from '@remotex-labs/xobservable';
 import { StackProvider } from '@providers/stack.provider';
 import { decodeEvent } from '@components/protocol.component';
-import { runInWorker, scriptFile } from '@services/worker.service';
+import { inlineSourceMap } from '@components/source-map.component';
 import { EventKind, LogLevel, TestStatus } from '@constants/protocol.constant';
+import { runInProcess, runInWorker, scriptFile } from '@services/worker.service';
 import { readSnapshots, snapshotFile, writeInlineSnapshots, writeSnapshots } from '@providers/snapshot.provider';
 
 /**
@@ -217,7 +218,7 @@ export class RunnerService extends Subject<RunnerEventType> {
      */
 
     private runSuite(spec: BuiltSpecInterface, runner: TestRunnerInterface | undefined, seed: number | undefined, signal: AbortSignal): Promise<SuiteResultInterface> {
-        const { timeout, bail, filter, exact, clearMocks, resetMocks, restoreMocks, updateSnapshot, coverage } = this.config;
+        const { timeout, bail, filter, exact, clearMocks, resetMocks, restoreMocks, updateSnapshot, coverage, debug } = this.config;
         const options = {
             suite: ++this.ids,
             timeout,
@@ -228,7 +229,8 @@ export class RunnerService extends Subject<RunnerEventType> {
             mocks: { clear: clearMocks, reset: resetMocks, restore: restoreMocks },
             snapshots: readSnapshots(snapshotFile(spec.path)),
             updateSnapshot,
-            coverage
+            coverage,
+            debug
         };
 
         return runner ? this.runRemote(spec, runner, options, signal) : this.runLocal(spec, options, signal);
@@ -244,6 +246,7 @@ export class RunnerService extends Subject<RunnerEventType> {
      *
      * @remarks
      * The bundle runs as `esm` only when `build` sets that format, and as `cjs` otherwise.
+     * A debugged run uses the main process instead of a worker, through {@link runInProcess}.
      * The errors of the `done` event, which the worker sends or {@link runInWorker} makes up after a crash,
      * become the errors of the suite.
      *
@@ -255,10 +258,13 @@ export class RunnerService extends Subject<RunnerEventType> {
         const session = this.session(spec, undefined, scriptFile(spec.path, format));
         let errors: Array<ErrorPayloadInterface> = [];
 
-        await runInWorker(spec, options, format, event => {
+        const onEvent = (event: EventType): void => {
             session.handle(event);
             if (event.kind === EventKind.Done) errors = event.errors;
-        }, signal);
+        };
+
+        if (this.config.debug) await runInProcess(spec, options, format, onEvent);
+        else await runInWorker(spec, options, format, onEvent, signal);
 
         return session.finish(errors);
     }
@@ -270,7 +276,7 @@ export class RunnerService extends Subject<RunnerEventType> {
      * @returns The error that fails its suites, or `undefined` when it connected
      *
      * @remarks
-     * The timeout is `connectionTimeout`, `10000` by default, and `-1` waits forever.
+     * The timeout is `connectionTimeout`, `10000` by default, and `-1` waits forever, as a debugged run always does.
      * Every message that the runner hands back is decoded and goes to the suite that its id names,
      * and a message that is not an event, or whose suite is not running, is dropped.
      *
@@ -278,7 +284,7 @@ export class RunnerService extends Subject<RunnerEventType> {
      */
 
     private async connect(runner: TestRunnerInterface): Promise<ErrorPayloadInterface | undefined> {
-        const timeout = runner.connectionTimeout ?? 10_000;
+        const timeout = this.config.debug ? -1 : runner.connectionTimeout ?? 10_000;
         const onMessage = (data: string | Uint8Array): void => {
             const event = decodeEvent(data);
             if (event) this.pending.get(event.suite)?.(event);
@@ -306,6 +312,7 @@ export class RunnerService extends Subject<RunnerEventType> {
      * The script defines the globals that a CommonJS bundle reads, then runs the bundle at the top level,
      * so its functions land on the global, where `xJet.mock` finds them.
      * The lines in front of the bundle are taken off every location and stack frame.
+     * A debugged run ends the script with its source map, shifted past those lines, and waits for the suite without a timeout.
      *
      * @since 2.0.0
      */
@@ -319,9 +326,10 @@ export class RunnerService extends Subject<RunnerEventType> {
         const prelude = `${ this.runtime }\nvar module = { exports: {} }, exports = module.exports, ${ names };\n`;
         const offset = prelude.split('\n').length;
         const install = `var __xJetRun = __xJetRuntime.install(${ JSON.stringify({ ...options, file: spec.path, offset }) }, dispatch);`;
-        const script = `${ prelude }${ install }\n${ spec.code }\n;__xJetRun(function () {});\n`;
+        const map = this.config.debug ? inlineSourceMap(spec.map, offset, spec.path) : '';
+        const script = `${ prelude }${ install }\n${ spec.code }\n;__xJetRun(function () {});\n${ map }`;
         const session = this.session(spec, runner, spec.path, offset);
-        const timeout = runner.dispatchTimeout ?? -1;
+        const timeout = this.config.debug ? -1 : runner.dispatchTimeout ?? -1;
 
         return new Promise(resolve => {
             let timer: ReturnType<typeof setTimeout> | undefined;
