@@ -461,15 +461,18 @@ export interface SummaryInterface {
     /**
      * How many snapshots the run wrote, new ones and inline ones, and how many existing ones `-u` rewrote.
      *
+     * @remarks
+     * `obsolete` counts the stored snapshots that no test checked, and `removed` the ones that `-u` deleted instead.
+     *
      * @example
      * ```ts
-     * summary.snapshots; // { written: 2, updated: 1 }
+     * summary.snapshots; // { written: 2, updated: 1, obsolete: 1, removed: 0 }
      * ```
      *
      * @since 2.0.0
      */
 
-    snapshots: { written: number; updated: number };
+    snapshots: { written: number; updated: number; obsolete: number; removed: number };
 }
 
 /**
