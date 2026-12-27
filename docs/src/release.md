@@ -3,6 +3,14 @@
 The current line is `v2.0.x`. Each release of `@remotex-labs/xjet` in this line is listed below, newest first.
 For the lines before it see [Earlier releases](#earlier-releases).
 
+## v2.0.1
+
+- **Fixed**: [`--coverage`](configuration/coverage) works right after installing xJet.
+  In 2.0.0, xJet-coverage was an optional peer that no package manager installs on its own,
+  so `xjet --coverage` stopped with `Coverage needs the @remotex-labs/xjet-coverage package`.
+  It is now a dependency of xJet and installs with it, and a project that already installed it keeps working.
+- **Changed**: The unused `@remotex-labs/xinject` dependency is gone, so installing xJet fetches one package fewer.
+
 ## v2.0.0
 
 xJet 2.0 is a rebuilt runner. Every spec file is bundled on its own and runs in a fresh worker thread or on a remote runner,

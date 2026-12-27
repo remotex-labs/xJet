@@ -1,22 +1,14 @@
 # Coverage
 
-Coverage comes from [xJet-coverage](https://remotex-labs.github.io/xJet-coverage/), a package you install next to xJet.
+Coverage comes from [xJet-coverage](https://remotex-labs.github.io/xJet-coverage/), which installs with xJet, so `--coverage` needs nothing else.
 With coverage on, the build adds small counters to each source file that coverage includes, and the code counts its own
 statements, functions, and branches as the suite runs. The counters are plain JavaScript, so coverage works on any engine:
 local workers and [remote runners](runners) alike. Each suite sends its counts back when it ends, and the results of all
 suites are merged. The table, the reporters, the settings, and the thresholds follow Jest, so a Jest setup carries over.
 
-::: code-group
-
-```bash [npm]
-npm install -D @remotex-labs/xjet-coverage
+```bash
+npx xjet --coverage
 ```
-
-```bash [pnpm]
-pnpm add -D @remotex-labs/xjet-coverage
-```
-
-:::
 
 ```bash
 xjet --coverage

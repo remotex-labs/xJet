@@ -38,7 +38,7 @@ outside `src/legacy`.
 | `--resetMocks` | | `false` | Reset every mock before each test. |
 | `--restoreMocks` | | `false` | Restore every mock and stub before each test. |
 | `-u`, `--updateSnapshot` | | `false` | Rewrite the [snapshots](../xjet-expect/snapshot) that do not match, instead of failing. |
-| `--coverage`, `--co` | | `false` | Collect coverage, which needs `@remotex-labs/xjet-coverage`. See [Coverage](coverage). |
+| `--coverage`, `--co` | | `false` | Collect coverage. See [Coverage](coverage). |
 | `--coverageReporters`, `--cr` | names | `text` | Coverage reporters, by Jest's names. Repeatable, or joined by commas. |
 | `--coverageDirectory`, `--cd` | folder | `coverage` | Folder that receives the coverage report files. |
 | `--coverageAll`, `--ca` | | `false` | Also report the covered files that no spec imports, at 0%. |
