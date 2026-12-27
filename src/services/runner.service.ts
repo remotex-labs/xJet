@@ -101,12 +101,12 @@ export class RunnerService extends Subject<RunnerEventType> {
     private runtime?: string;
 
     /**
-     * How many snapshots the run wrote and rewrote so far.
+     * How many snapshots the run wrote, rewrote, found obsolete, and removed so far.
      *
      * @since 2.0.0
      */
 
-    private readonly snapshots = { written: 0, updated: 0 };
+    private readonly snapshots = { written: 0, updated: 0, obsolete: 0, removed: 0 };
 
     /**
      * Creates the runner of one run.
@@ -424,7 +424,8 @@ export class RunnerService extends Subject<RunnerEventType> {
                 } else if (event.kind === EventKind.Coverage) {
                     this.next({ kind: 'coverage', source, files: event.files, runner: name });
                 } else if (event.kind === EventKind.Snapshot) {
-                    const { written, updated } = writeSnapshots(snapshotFile(source), event.entries);
+                    const removed = this.config.updateSnapshot ? event.obsolete : [];
+                    const { written, updated } = writeSnapshots(snapshotFile(source), event.entries, removed);
                     const edits = event.inline.flatMap(({ line, column, value }) => {
                         const frame = stack.position(line - offset, column);
 
@@ -433,6 +434,8 @@ export class RunnerService extends Subject<RunnerEventType> {
 
                     this.snapshots.written += written.length + writeInlineSnapshots(edits);
                     this.snapshots.updated += updated.length;
+                    this.snapshots.obsolete += event.obsolete.length - removed.length;
+                    this.snapshots.removed += removed.length;
                 } else {
                     result.duration = event.duration;
                 }

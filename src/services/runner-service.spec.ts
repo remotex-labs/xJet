@@ -12,6 +12,7 @@ import type { BuiltSpecInterface } from '@services/interfaces/transpiler-service
 import { readFileSync } from 'fs';
 import { runInWorker } from '@services/worker.service';
 import { RunnerService } from '@services/runner.service';
+import { writeSnapshots } from '@providers/snapshot.provider';
 import { DefaultConfiguration } from '@constants/configuration.constant';
 import { encodeError, encodeEvent } from '@components/protocol.component';
 import { EventKind, LogLevel, TestStatus } from '@constants/protocol.constant';
@@ -65,6 +66,23 @@ describe('RunnerService', () => {
             ]);
             expect(summary.suites[0].logs).toEqual([ expect.objectContaining({ level: 'info', message: 'hello', path: [ 'group', 'adds' ] }) ]);
             expect(summary.suites[0].describes).toEqual([ expect.objectContaining({ path: [], name: 'group', duration: expect.any(Number) }) ]);
+        });
+
+        test('should count the obsolete snapshots, and remove them with updateSnapshot', async () => {
+            const write = xJet.mock(writeSnapshots).mockReturnValue({ written: [], updated: [] });
+            worker.mockImplementation(<any> (async (_: unknown, options: { suite: number }, __: unknown, onEvent: (event: EventType) => void) => {
+                onEvent({ kind: EventKind.Snapshot, suite: options.suite, entries: [], inline: [], obsolete: [ 'old 1', 'old 2' ] });
+                onEvent({ kind: EventKind.Done, suite: options.suite, duration: 1, errors: [] });
+            }));
+
+            const kept = await new RunnerService(config()).run([ spec('/app/a.spec.ts') ]);
+            const removed = await new RunnerService(config({ updateSnapshot: true })).run([ spec('/app/a.spec.ts') ]);
+
+            expect([ kept.snapshots, removed.snapshots ]).toEqual([
+                { written: 0, updated: 0, obsolete: 2, removed: 0 },
+                { written: 0, updated: 0, obsolete: 0, removed: 2 }
+            ]);
+            expect(write.mock.calls.map(call => call[2])).toEqual([[], [ 'old 1', 'old 2' ]]);
         });
 
         test('should tell every step to its subscribers, in order', async () => {
