@@ -12,6 +12,7 @@ import type { DescribeDirectiveInterface, ExpectType, HookDirectiveType, TestDir
  */
 
 import { resolve } from 'path';
+import { url } from 'inspector';
 import { xterm } from '@remotex-labs/xansi';
 import { ArgvModule } from '@argv/argv.module';
 import { WatchModule } from '@watch/watch.module';
@@ -266,6 +267,7 @@ export async function main(argv: Array<string> = process.argv): Promise<void> {
     let { config } = configFileProvider(configFile, argv);
     const specs = specsProvider(config.files, config.paths);
     if (specs.length === 0 && !config.watch) throw new Error('No spec file matches the files and paths of the run.');
+    debugMode(config, specs.length);
 
     const changed = config.changed || config.changedSince !== undefined ? changedFiles(config.changedSince) : undefined;
     const first = await run(config, specs, changed);
@@ -277,6 +279,34 @@ export async function main(argv: Array<string> = process.argv): Promise<void> {
         run: (paths: Array<string>) => run(config, paths),
         reload: async (): Promise<void> => void ({ config } = configFileProvider(configFile, argv))
     });
+}
+
+/**
+ * Settles debug mode for a run, which turns itself on for a debugger attached to a single spec.
+ *
+ * @param config - The configuration of the run, which this updates
+ * @param specs - How many spec files the run found
+ *
+ * @throws Error - When a local `--debug` run finds several spec files, or runs in watch mode
+ *
+ * @remarks
+ * A local debugged run executes its spec in the main process, where the debugger is,
+ * and the top-level names of a bundle stay in that process once the spec ran.
+ * A second spec, or a rerun of the same one, could then call the names that the first one left behind,
+ * so a local debugged run takes one spec file and no watch mode.
+ * An inspector attached to a local run of one spec turns the mode on, unless `--no-debug` turned it off.
+ * A remote runner runs each suite in its own script, so these limits do not apply to it.
+ *
+ * @since 2.0.0
+ */
+
+function debugMode(config: ConfigInterface, specs: number): void {
+    if (config.testRunners?.length) return;
+    if (config.debug === undefined && specs === 1 && url() !== undefined) config.debug = true;
+    if (!config.debug) return;
+
+    if (specs > 1) throw new Error(`--debug runs one spec file in the main process, and ${ specs } match. Narrow the run to one file, such as xjet src/a.spec.ts --debug.`);
+    if (config.watch) throw new Error('--debug runs the spec in the main process, which cannot rerun it, so it does not combine with --watch.');
 }
 
 /**
