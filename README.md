@@ -25,6 +25,7 @@ TypeScript source.
 - **Readable output**: a live terminal view, code frames mapped to TypeScript, and JSON, JUnit, TeamCity, or custom reporters.
 - **Snapshots**: `toMatchSnapshot` with snapshot files, and `toMatchInlineSnapshot` written into the call, with `-u` to update.
 - **Fake timers**: `setTimeout`, `setInterval`, and `Date.now` under your control, plus `waitFor` and `flushPromises`.
+- **Debugging**: breakpoints in your TypeScript sources, locally or on a remote runner, with `--debug`.
 
 ## Installation
 
@@ -82,6 +83,9 @@ xjet [options] [paths or globs...]
 | `-p`, `--parallel <n>` | Suites that run at once (cores minus one). |
 | `-b`, `--bail` | Stop at the first failed suite. |
 | `-w`, `--watch` | Rerun the affected specs when files change. |
+| `--changed`, `--changedSince <ref>` | Run only the specs that git changes affect. |
+| `--debug`, `--runner <name>` | Debug the specs, and pick the remote runner to debug on. |
+| `--noStackTrace` | Leave the stack frames out of failures. |
 | `--coverage`, `--co` | Collect and report coverage. |
 | `--coverageInclude`, `--coverageExclude <globs...>` | Globs of the files to report, and to leave out. |
 | `-u`, `--updateSnapshot` | Rewrite the snapshots that do not match. |
@@ -153,6 +157,7 @@ Full guides and the API reference live at **[remotex-labs.github.io/xJet](https:
 - [Getting Started](https://remotex-labs.github.io/xJet/guide)
 - [Release Notes](https://remotex-labs.github.io/xJet/release)
 - [CLI Options](https://remotex-labs.github.io/xJet/configuration/cli)
+- [Debugging](https://remotex-labs.github.io/xJet/configuration/cli#debugging)
 - [Coverage](https://remotex-labs.github.io/xJet/configuration/coverage)
 - [Reporters](https://remotex-labs.github.io/xJet/configuration/output)
 - [Tests](https://remotex-labs.github.io/xJet/tests/test)
