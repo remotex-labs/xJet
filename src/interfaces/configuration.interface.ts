@@ -346,7 +346,7 @@ export interface TestRunnerInterface {
  */
 
 export interface ConfigInterface extends Required<Pick<ArgumentsInterface, SharedOptionsType>>,
-    Pick<ArgumentsInterface, 'paths' | 'filter' | 'exact' | 'outputFile' | 'seed' | 'updateSnapshot' | 'changed' | 'changedSince'> {
+    Pick<ArgumentsInterface, 'paths' | 'filter' | 'exact' | 'outputFile' | 'seed' | 'updateSnapshot' | 'changed' | 'changedSince' | 'debug' | 'runner'> {
 
     /**
      * The esbuild options that bundle each spec, any key of esbuild's own.
