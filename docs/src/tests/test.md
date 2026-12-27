@@ -112,7 +112,14 @@ then logs the warning `The suite left 1 timer running after its last test.` with
 
 ## Failing a test on purpose
 
-The global `fail(message?)` throws, failing the running test with the message.
+The global `fail(error?)` throws, failing the running test, as in Jest:
+
+| Call | The test fails with |
+| --- | --- |
+| `fail()` | `fail() was called.` |
+| `fail('message')` | The message, as a `FailError` |
+| `fail(error)` | That error itself, with its type, message, and stack |
+| `fail(value)` | Any other value, formatted as `console.log` prints it, as a `FailError` |
 
 ```ts
 test('rejects a bad token', async () => {
@@ -122,6 +129,15 @@ test('rejects a bad token', async () => {
     } catch (error) {
         expect(error).toBeInstanceOf(TokenError);
     }
+});
+```
+
+Passing a caught error keeps its stack, so the failure points at the code that threw:
+
+```ts
+test('loads the config', async () => {
+    const result = await load().catch((error: unknown) => fail(error));
+    expect(result.port).toBe(80);
 });
 ```
 
