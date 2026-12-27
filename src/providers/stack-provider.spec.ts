@@ -45,4 +45,12 @@ describe('StackProvider', () => {
 
         expect(new StackProvider(map, path, true).resolve({ name: 'Error', message: 'x', stack }).frames).toEqual([{ fn: 'run', file: 'node:internal/main', line: 1, column: 1 }]);
     });
+
+    test('should keep the compared values and resolve the frames of each cause', () => {
+        const stack = `Error: root\n    at reads (${ path }:${ line }:11)`;
+        const causes = [{ name: 'Error', message: 'root', stack }];
+        const error = new StackProvider(map, path, false).resolve({ name: 'Error', message: 'x', stack: '', expected: '2', actual: '1', causes });
+
+        expect(error).toMatchObject({ expected: '2', actual: '1', causes: [{ message: 'root', frames: [{ fn: 'reads', line: 4 }] }] });
+    });
 });

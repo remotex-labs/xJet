@@ -71,7 +71,8 @@ export interface FrameInterface {
  * An error whose stack was mapped back to the sources.
  *
  * @remarks
- * It keeps the name and the message of the error, and replaces the stack text with parsed frames.
+ * It keeps the name, the message, and the compared values of the error, replaces the stack text with parsed frames,
+ * and resolves each cause the same way.
  *
  * @example
  * ```ts
@@ -123,4 +124,43 @@ export interface ResolvedErrorInterface {
      */
 
     frames: Array<FrameInterface>;
+
+    /**
+     * The expected value of a failed comparison, as the protocol sent it.
+     *
+     * @example
+     * ```ts
+     * error.expected; // '6'
+     * ```
+     *
+     * @since 2.0.0
+     */
+
+    expected?: string;
+
+    /**
+     * The received value of a failed comparison, as the protocol sent it.
+     *
+     * @example
+     * ```ts
+     * error.actual; // '5'
+     * ```
+     *
+     * @since 2.0.0
+     */
+
+    actual?: string;
+
+    /**
+     * The errors behind this one, each with its own frames.
+     *
+     * @example
+     * ```ts
+     * error.causes; // [ { name: 'Error', message: 'ECONNREFUSED', frames: [] } ]
+     * ```
+     *
+     * @since 2.0.0
+     */
+
+    causes?: Array<ResolvedErrorInterface>;
 }

@@ -100,6 +100,8 @@ export class StackProvider {
      * @remarks
      * The stack is parsed with xmap, and each frame of the bundle goes through {@link StackProvider.position},
      * after the lines that a remote suite adds in front of the bundle are taken off.
+     * A spec that did not build has no map, so its frames, the places of its build errors, stay as they are.
+     * The compared values pass through, and each cause is resolved the same way.
      *
      * @example
      * ```ts
@@ -117,14 +119,16 @@ export class StackProvider {
 
             const fn = functionName.replace(/^async /, '');
             const file = fileName.startsWith('file:') ? fileURLToPath(fileName) : fileName;
-            const frame = file === this.file ? this.position(line - this.offset, column) : { fn, file, line, column };
+            const frame = file === this.file && this.map ? this.position(line - this.offset, column) : { fn, file, line, column };
             if (!frame) continue;
 
             if (!frame.fn && fn !== 'Object.<anonymous>') frame.fn = fn;
             if (this.verbose || isProjectFile(frame.file)) frames.push(frame);
         }
 
-        return { name: error.name, message: error.message, frames };
+        const { name, message, expected, actual, causes } = error;
+
+        return { name, message, frames, ...expected === undefined ? {} : { expected, actual }, ...causes ? { causes: causes.map(cause => this.resolve(cause)) } : {} };
     }
 
     /**
