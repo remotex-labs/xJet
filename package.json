@@ -79,7 +79,6 @@
         "@remotex-labs/xmap": "^6.0.1",
         "@remotex-labs/xglob": "^1.0.0",
         "@remotex-labs/xansi": "^2.0.0",
-        "@remotex-labs/xinject": "^1.0.0",
         "@remotex-labs/xstruct": "^3.0.1",
         "@remotex-labs/xjet-expect": "^3.0.0",
         "@remotex-labs/xobservable": "^1.1.0",
