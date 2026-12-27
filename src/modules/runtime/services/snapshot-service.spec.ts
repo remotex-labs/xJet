@@ -9,6 +9,15 @@ import { dedent, SnapshotService } from '@runtime/services/snapshot.service';
  */
 
 describe('SnapshotService', () => {
+    describe('obsolete', () => {
+        test('should list the stored snapshots that no test checked, and keep those of the unfinished tests', () => {
+            const snapshots = new SnapshotService({ 'kept 1': '1', 'old 1': '1', 'old: label 1': '1', 'failed 1': '1', 'failed: label 1': '1' });
+            snapshots.match('kept', 1);
+
+            expect(snapshots.obsolete([ 'failed' ])).toEqual([ 'old 1', 'old: label 1' ]);
+        });
+    });
+
     describe('match', () => {
         test('should write a missing snapshot, keyed by the test name and a counter', () => {
             const snapshots = new SnapshotService();
