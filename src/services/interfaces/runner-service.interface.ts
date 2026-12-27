@@ -130,6 +130,54 @@ export interface TestResultInterface {
 }
 
 /**
+ * A test that starts.
+ *
+ * @remarks
+ * The runner sends it as soon as the suite enters the test, before any of its logs,
+ * so a reporter can show the test as running.
+ * A test that will not run, such as `test.todo` or `test.skip`, starts too, with its `status` set.
+ *
+ * @example
+ * ```ts
+ * const test: TestStartInterface = { path: [ 'parser' ], name: 'reads' };
+ * ```
+ *
+ * @since 2.0.0
+ */
+
+export interface TestStartInterface extends Pick<TestResultInterface, 'path' | 'name' | 'location'> {
+    /**
+     * Why the test will not run, absent for a test that runs.
+     *
+     * @example
+     * ```ts
+     * test.status; // 'todo' for test.todo('reads')
+     * ```
+     *
+     * @since 2.0.0
+     */
+
+    status?: 'skipped' | 'todo';
+}
+
+/**
+ * One finished `describe` block.
+ *
+ * @remarks
+ * The duration covers the block's hooks and every test inside it, so it shows which block is slow.
+ * The errors of its `afterAll` hooks belong to the suite, in {@link SuiteResultInterface.errors}.
+ *
+ * @example
+ * ```ts
+ * const describe: DescribeResultType = { path: [], name: 'parser', duration: 12.5 };
+ * ```
+ *
+ * @since 2.0.0
+ */
+
+export type DescribeResultType = Pick<TestResultInterface, 'path' | 'name' | 'duration' | 'location'>;
+
+/**
  * One console call of a spec.
  *
  * @remarks
@@ -250,6 +298,19 @@ export interface SuiteResultInterface {
      */
 
     tests: Array<TestResultInterface>;
+
+    /**
+     * Every `describe` block that ran, in the order that they ended, so an inner block comes before its parent.
+     *
+     * @example
+     * ```ts
+     * result.describes; // [ { path: [ 'parser' ], name: 'numbers', duration: 4.2 }, { path: [], name: 'parser', duration: 9.1 } ]
+     * ```
+     *
+     * @since 2.0.0
+     */
+
+    describes: Array<DescribeResultType>;
 
     /**
      * The errors outside any test, such as a spec that does not build or an `afterAll` that throws.
@@ -415,7 +476,7 @@ export interface SummaryInterface {
  * What the runner tells its subscribers, such as the reporters, while it runs.
  *
  * @remarks
- * A run sends `start` once, then for each suite `suiteStart`, its tests, logs, and coverage, and `suiteEnd` last.
+ * A run sends `start` once, then for each suite `suiteStart`, its describe blocks, tests, logs, and coverage, and `suiteEnd` last.
  * Every event of a suite that ran on a remote runner names that runner.
  *
  * @example
@@ -429,7 +490,9 @@ export interface SummaryInterface {
 export type RunnerEventType =
     | { kind: 'start'; sources: Array<string> }
     | { kind: 'suiteStart'; source: string; runner?: string }
-    | { kind: 'testStart'; source: string; path: Array<string>; name: string; runner?: string }
+    | { kind: 'describeStart'; source: string; describe: Omit<DescribeResultType, 'duration'>; runner?: string }
+    | { kind: 'describeEnd'; source: string; describe: DescribeResultType; runner?: string }
+    | { kind: 'testStart'; source: string; test: TestStartInterface; runner?: string }
     | { kind: 'testEnd'; source: string; test: TestResultInterface; runner?: string }
     | { kind: 'log'; source: string; entry: LogEntryInterface; runner?: string }
     | { kind: 'coverage'; source: string; files: Array<CoverageFileInterface>; runner?: string }

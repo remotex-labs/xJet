@@ -64,6 +64,7 @@ describe('RunnerService', () => {
                 { path: [ 'group' ], name: 'fails', status: 'failed' }
             ]);
             expect(summary.suites[0].logs).toEqual([ expect.objectContaining({ level: 'info', message: 'hello', path: [ 'group', 'adds' ] }) ]);
+            expect(summary.suites[0].describes).toEqual([ expect.objectContaining({ path: [], name: 'group', duration: expect.any(Number) }) ]);
         });
 
         test('should tell every step to its subscribers, in order', async () => {
@@ -72,7 +73,7 @@ describe('RunnerService', () => {
             runner.subscribe(event => kinds.push(event.kind));
             await runner.run([ spec('/app/a.spec.ts') ]);
 
-            expect(kinds).toEqual([ 'start', 'suiteStart', 'testStart', 'log', 'testEnd', 'testStart', 'testEnd', 'suiteEnd' ]);
+            expect(kinds).toEqual([ 'start', 'suiteStart', 'describeStart', 'testStart', 'log', 'testEnd', 'testStart', 'testEnd', 'describeEnd', 'suiteEnd' ]);
         });
 
         test('should leave out the logs below the log level', async () => {
@@ -112,6 +113,18 @@ describe('RunnerService', () => {
 
             expect(worker).not.toHaveBeenCalled();
             expect(summary.suites[0]).toMatchObject({ failed: true, errors: [{ name: 'BuildError', message: 'a.spec.ts:3:8 Unexpected ";"' }] });
+        });
+
+        test('should add the notes of a build error, and a frame for its place, so reporters show the code around it', async () => {
+            const location = { file: `${ process.cwd() }/a.spec.ts`, line: 3, column: 7 };
+            const note = { text: 'The first declaration is here', location: { ...location, line: 1 } };
+            const buildError = { message: 'Build failed', errors: [{ text: 'Duplicate "a"', location, notes: [ note ] }] };
+            const summary = await new RunnerService(config()).run([ spec(location.file, buildError) ]);
+
+            expect(summary.suites[0].errors[0]).toMatchObject({
+                message: 'a.spec.ts:3:8 Duplicate "a"\n  a.spec.ts:1:8 The first declaration is here',
+                frames: [{ file: location.file, line: 3, column: 8 }]
+            });
         });
 
         test('should put the errors of an afterAll, and those of done, on the suite', async () => {
