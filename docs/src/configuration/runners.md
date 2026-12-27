@@ -192,6 +192,27 @@ A VM context has only the globals you pass in. Give it what the code under test 
 `TextEncoder`. An error that a test leaves running after its suite ended cannot be traced back to it on the server.
 :::
 
+## Debugging
+
+`xjet --debug --runner sandbox` makes a remote suite debuggable. xJet changes nothing in the runner contract:
+
+- The script ends with its source map inline, shifted past the runtime in front of the bundle,
+  and with a `sourceURL` that names the spec, so the debugger lists it under the spec's path.
+  The sources are absolute `file:` URLs of your project, so breakpoints bind to the files open in your editor,
+  even when the environment runs on another machine.
+- Tests, hooks, `connectionTimeout`, and `dispatchTimeout` never time out, so a suite can stay paused.
+- One suite runs at a time, on the runner that `--runner` names. With several runners in the config, `--debug` needs it.
+
+Attach the debugger to the environment the way it is normally debugged:
+
+| Environment | Attach |
+| --- | --- |
+| A Node.js server, such as the [sandbox](#the-sandbox-server) | Start it with `node --inspect server.js`, then attach IntelliJ IDEA or VS Code to its port. |
+| A browser, through Playwright or Puppeteer | Run it with a visible window and DevTools, or attach to its remote debugging port. |
+| Another machine or a container | Forward the inspector port, such as with `ssh -L 9229:localhost:9229`, then attach as above. |
+
+A server that runs the script with `vm`, as the sandbox does, gives `path` as its `filename`, so stack traces and the debugger agree on the spec.
+
 ## Coverage
 
 [Coverage](coverage) works with runners too. The counters are built into the suite script as plain JavaScript on `globalThis`,

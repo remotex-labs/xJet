@@ -56,6 +56,10 @@ xjet src --coverage --randomize
   and a failed comparison opens in the IDE's diff viewer.
 - **Added**: An error's [`cause` chain and the errors of an `AggregateError`](configuration/output#default) print under it as `Caused by:`, each with its own stack.
 - **Added**: [`--noStackTrace`](configuration/cli#options) leaves the stack out of failures and keeps the message and the code frame.
+- **Added**: [`--debug`](configuration/cli#debugging) stops at breakpoints in the TypeScript sources: suites carry their
+  source maps inline, nothing times out, and one suite runs at a time. Locally, the spec runs in the main process,
+  where an attached debugger turns the mode on, and on a [remote runner](configuration/runners#debugging) the script carries its map.
+- **Added**: [`--runner <name>`](configuration/cli#options) runs the suites on one test runner of the config.
 - **Added**: [`--changed` and `--changedSince <ref>`](configuration/cli#changed-files) run only the specs that git changes affect,
   by the files that each spec bundles.
 - **Added**: A spec that does not build shows each esbuild error with its notes and the code frame of its place.

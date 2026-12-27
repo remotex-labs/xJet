@@ -28,6 +28,8 @@ outside `src/legacy`.
 | `-p`, `--parallel` | n | cores minus one | Suites that run at the same time, each in its own worker. |
 | `-b`, `--bail` | | `false` | Stop the run at the first failed suite. |
 | `-w`, `--watch` | | `false` | Rerun the affected suites when files change. See [Watch mode](#watch-mode). |
+| `--debug` | | `false` | Debug the specs: inline source maps, no timeouts, one suite at a time. See [Debugging](#debugging). |
+| `--runner` | name | all | Run the suites only on the [test runner](runners) with this name. |
 | `-v`, `--verbose` | | `false` | List every test, and keep xJet, Node.js, and `node_modules` frames in stack traces. |
 | `--noStackTrace` | | `false` | Leave the stack frames out of failures, keeping the message and the code frame, in every reporter. |
 | `--randomize` | | `false` | Shuffle the test order inside each describe. |
@@ -132,6 +134,29 @@ On a terminal, single keys drive it without Enter:
 | `q`, `Ctrl+C` | Quit, with exit code `0` when the last results pass and `1` otherwise. |
 
 When the output is not a terminal, keys are off and watch mode only reruns on changes.
+
+## Debugging
+
+```bash
+node --inspect-brk node_modules/@remotex-labs/xjet/dist/index.js src/parser.spec.ts    # attach, then continue
+xjet src/parser.spec.ts --debug                                                        # with a debugger already attached
+xjet --debug --runner sandbox                                                          # on a remote runner
+```
+
+`--debug` lets a debugger stop at breakpoints and `debugger` statements in your TypeScript sources:
+
+- Each suite carries its source map inline, with the absolute paths of your files, so breakpoints bind where you set them.
+- Tests and hooks never time out, so a test can stay paused at a breakpoint, and neither do [remote runners](runners).
+- One suite runs at a time.
+
+Locally, the spec runs in the main process instead of a worker, so a debugger attached to xJet with `--inspect`,
+such as the Debug button of IntelliJ IDEA or VS Code, reaches it.
+An attached inspector turns `--debug` on by itself for a run of one spec file, and `--no-debug` keeps it off.
+A local debugged run takes one spec file and no watch mode, since the top-level names of a spec stay in the main process
+once it ran: narrow it with a path, as `xjet src/parser.spec.ts --debug` does, and select tests with [`--exact`](#selecting-tests).
+
+On a [remote runner](runners#debugging), attach the debugger to the environment that runs the suites,
+and pick the runner with `--runner` when the config has several.
 
 ## Randomized order
 
