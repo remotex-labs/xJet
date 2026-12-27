@@ -34,7 +34,7 @@ describe('TeamcityReporter', () => {
             `##teamcity[testStarted name='adds' locationHint='file://${ source }' ${ flowId }]`,
             `##teamcity[testFinished name='adds' duration='4' ${ flowId }]`,
             `##teamcity[testSuiteFinished name='sum' ${ flowId }]`,
-            `##teamcity[testStarted name='later' locationHint='file://${ source }' ${ flowId }]`,
+            `##teamcity[testStarted name='later' locationHint='file://${ source }' metainfo='xjet:todo' ${ flowId }]`,
             `##teamcity[testIgnored name='later' message='TODO' ${ flowId }]`,
             `##teamcity[testFinished name='later' duration='4' ${ flowId }]`,
             `##teamcity[testSuiteFinished name='math' ${ flowId }]`,
@@ -46,6 +46,35 @@ describe('TeamcityReporter', () => {
         reporter.testEnd(source, result('it\'s [x]', 'failed', [], [{ name: 'Error', message: 'boom\nmore', frames: [] }]), 'sandbox');
 
         expect(lines[1]).toBe(`##teamcity[testFailed name='it|'s |[x|]' message='Error: boom' details='boom|nmore|n|nError: boom|nmore' flowId='sandbox:${ source }']`);
+    });
+
+    test('should start a test as soon as it starts, on the line of its declaration, and not start it again at its end', () => {
+        reporter.testStart(source, { path: [], name: 'reads', location: { fn: '', file: source, line: 12, column: 5 } });
+        reporter.testEnd(source, result('reads', 'passed'));
+
+        expect(lines).toEqual([
+            `##teamcity[testStarted name='reads' locationHint='file://${ source }:12' flowId='${ source }']`,
+            `##teamcity[testFinished name='reads' duration='4' flowId='${ source }']`
+        ]);
+    });
+
+    test('should send the logs of the running test to its output, and any other log as a message', () => {
+        reporter.testStart(source, { path: [ 'math' ], name: 'adds' });
+        reporter.log(source, <any> { level: 'info', message: 'one', path: [ 'math', 'adds' ] });
+        reporter.log(source, <any> { level: 'warn', message: 'two', path: [ 'math', 'adds' ] });
+        reporter.log(source, <any> { level: 'warn', message: 'hook', path: [ 'math' ] });
+
+        expect(lines.slice(2)).toEqual([
+            `##teamcity[testStdOut name='adds' out='one|n' flowId='${ source }']`,
+            `##teamcity[testStdErr name='adds' out='two|n' flowId='${ source }']`,
+            `##teamcity[message text='hook' status='WARNING' flowId='${ source }']`
+        ]);
+    });
+
+    test('should report a failed comparison with the expected and actual values, for the diff of the IDE', () => {
+        reporter.testEnd(source, result('eq', 'failed', [], [{ name: 'xJetExpectError', message: 'differ', frames: [], expected: '2', actual: '1' }]));
+
+        expect(lines[1]).toContain('type=\'comparisonFailure\' expected=\'2\' actual=\'1\'');
     });
 
     test('should report suite errors as a failed test named after the file', () => {

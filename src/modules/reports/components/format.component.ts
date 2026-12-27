@@ -166,12 +166,14 @@ export function codeFrame(frame: FrameInterface): string {
  *
  * @param error - The resolved error
  * @param indent - The indentation of every line
+ * @param stack - Whether to list the frames, which `noStackTrace` turns off
  * @returns The formatted error
  *
  * @remarks
  * The code comes from the first frame outside `node_modules`,
  * and it is left out when there is no such frame or its file cannot be read.
  * Every frame is listed under it in gray, with its function name when it has one.
+ * Each cause follows as a `Caused by:` line with its own frames.
  *
  * @example
  * ```ts
@@ -181,13 +183,18 @@ export function codeFrame(frame: FrameInterface): string {
  * @since 2.0.0
  */
 
-export function formatError(error: ResolvedErrorInterface, indent = '    '): string {
+export function formatError(error: ResolvedErrorInterface, indent = '    ', stack = true): string {
     const parts = [ `${ xterm.red.bold(error.name) }: ${ error.message }` ];
     const first = error.frames.find(frame => !frame.file.includes('node_modules'));
     if (error.frames.length) {
         const code = first ? codeFrame(first) : '';
         if (code) parts.push('', code);
-        parts.push('', ...error.frames.map(frame => xterm.gray(frame.fn ? `at ${ frame.fn } (${ where(frame) })` : `at ${ where(frame) }`)));
+        if (stack) parts.push('', ...error.frames.map(frame => xterm.gray(frame.fn ? `at ${ frame.fn } (${ where(frame) })` : `at ${ where(frame) }`)));
+    }
+
+    for (const cause of error.causes ?? []) {
+        parts.push('', `${ xterm.gray('Caused by:') } ${ xterm.red(cause.name) }: ${ cause.message }`);
+        if (stack) parts.push(...cause.frames.map(frame => xterm.gray(`  at ${ frame.fn ? `${ frame.fn } (${ where(frame) })` : where(frame) }`)));
     }
 
     return parts.join('\n').split('\n').map(line => indent + line).join('\n');
@@ -265,6 +272,7 @@ export function fullName(test: TestResultInterface): string {
  *
  * @param result - The suite result
  * @param verbose - Whether to list every test, not only the failed ones
+ * @param stack - Whether to list the frames of each error
  * @returns The block to print
  *
  * @remarks
@@ -279,7 +287,7 @@ export function fullName(test: TestResultInterface): string {
  * @since 2.0.0
  */
 
-export function formatSuite(result: SuiteResultInterface, verbose: boolean): string {
+export function formatSuite(result: SuiteResultInterface, verbose: boolean, stack = true): string {
     const badge = result.failed ? xterm.inverse.bold.red(' FAIL ') : xterm.inverse.bold.green(' PASS ');
     const runner = result.runner ? ` ${ xterm.cyan(`[${ result.runner }]`) }` : '';
     const lines = [ `${ badge } ${ short(result.source) }${ runner } ${ xterm.gray(`(${ duration(result.duration) })`) }` ];
@@ -290,13 +298,13 @@ export function formatSuite(result: SuiteResultInterface, verbose: boolean): str
             lines.push('', `  ${ xterm.red.bold(`● ${ fullName(test) }`) }`);
             if (test.location) lines.push(`    ${ xterm.gray(where(test.location)) }`);
             lines.push('');
-            for (const error of test.errors) lines.push(formatError(error), '');
+            for (const error of test.errors) lines.push(formatError(error, '    ', stack), '');
         } else if (verbose) {
             lines.push(`  ${ mark(test.status) } ${ fullName(test) } ${ xterm.gray(duration(test.duration)) }`);
         }
     }
 
-    for (const error of result.errors) lines.push(formatError(error, '  '), '');
+    for (const error of result.errors) lines.push(formatError(error, '  ', stack), '');
 
     return lines.join('\n');
 }
@@ -305,12 +313,13 @@ export function formatSuite(result: SuiteResultInterface, verbose: boolean): str
  * Formats the summary of a run.
  *
  * @param summary - The summary
+ * @param changed - Whether `--changed` or `--changedSince` narrowed the run
  * @returns The lines with the suite and test counts, the time, and the seed
  *
  * @remarks
  * A count of zero is left out of the tests line.
  * The seed line appears only in a shuffled run, with the flag that reproduces the order.
- * The last line says whether the run stopped early through `--bail`.
+ * The last line says whether the run stopped early through `--bail`, or ran only the suites that changed files affect.
  *
  * @example
  * ```ts
@@ -320,7 +329,7 @@ export function formatSuite(result: SuiteResultInterface, verbose: boolean): str
  * @since 2.0.0
  */
 
-export function formatSummary(summary: SummaryInterface): string {
+export function formatSummary(summary: SummaryInterface, changed = false): string {
     const { tests } = summary;
     const counts = [
         tests.failed && xterm.red.bold(`${ tests.failed } failed`),
@@ -342,7 +351,8 @@ export function formatSummary(summary: SummaryInterface): string {
     const snapshots = [ written && `${ written } written`, updated && `${ updated } updated` ].filter(Boolean);
     if (snapshots.length) lines.push(`${ xterm.bold('Snapshots:'.padEnd(12)) } ${ snapshots.join(', ') }`);
     if (summary.seed !== undefined) lines.push(`${ xterm.bold('Seed:'.padEnd(12)) } ${ summary.seed } ${ xterm.gray(`(rerun with --seed ${ summary.seed })`) }`);
-    lines.push(summary.bailed ? xterm.yellow('Stopped after the first failure (--bail).') : xterm.gray('Ran all test suites.'));
+    const closing = changed ? 'Ran the test suites that the changed files affect.' : 'Ran all test suites.';
+    lines.push(summary.bailed ? xterm.yellow('Stopped after the first failure (--bail).') : xterm.gray(closing));
 
     return lines.join('\n');
 }
@@ -378,9 +388,10 @@ export function writeReport(config: ConfigInterface, text: string): void {
 }
 
 /**
- * Flattens an error into plain text: the name, the message, and the frames.
+ * Flattens an error into plain text: the name, the message, the frames, and each cause.
  *
  * @param error - The error
+ * @param stack - Whether to list the frames, which `noStackTrace` turns off
  * @returns The text, without colors
  *
  * @remarks
@@ -394,8 +405,11 @@ export function writeReport(config: ConfigInterface, text: string): void {
  * @since 2.0.0
  */
 
-export function plainError(error: ResolvedErrorInterface): string {
-    return strip([ `${ error.name }: ${ error.message }`, ...error.frames.map(frame => `    at ${ frame.fn ? `${ frame.fn } (${ where(frame) })` : where(frame) }`) ].join('\n'));
+export function plainError(error: ResolvedErrorInterface, stack = true): string {
+    const lines = (label: string, { name, message, frames }: ResolvedErrorInterface): Array<string> =>
+        [ `${ label }${ name }: ${ message }`, ...(stack ? frames : []).map(frame => `    at ${ frame.fn ? `${ frame.fn } (${ where(frame) })` : where(frame) }`) ];
+
+    return strip([ ...lines('', error), ...(error.causes ?? []).flatMap(cause => lines('Caused by: ', cause)) ].join('\n'));
 }
 
 /**
