@@ -21,7 +21,7 @@ TypeScript source.
 - **Mocks that reach**: mock a binding, a whole module by id, a property, a global, or an environment variable.
 - **Remote runners**: run the same suites on a sandbox server, container, or device, with every result mapped back to your source.
 - **Coverage**: lines, functions, and branches of your TypeScript, with thresholds, on any engine, remote runners included,
-  through the optional [xJet-coverage](https://remotex-labs.github.io/xJet-coverage/) package.
+  through [xJet-coverage](https://remotex-labs.github.io/xJet-coverage/), which installs with xJet.
 - **Readable output**: a live terminal view, code frames mapped to TypeScript, and JSON, JUnit, TeamCity, or custom reporters.
 - **Snapshots**: `toMatchSnapshot` with snapshot files, and `toMatchInlineSnapshot` written into the call, with `-u` to update.
 - **Fake timers**: `setTimeout`, `setInterval`, and `Date.now` under your control, plus `waitFor` and `flushPromises`.
@@ -114,10 +114,9 @@ export default {
 
 ## Coverage
 
-Install [xJet-coverage](https://remotex-labs.github.io/xJet-coverage/) next to xJet, then run with `--coverage`:
+Coverage comes from [xJet-coverage](https://remotex-labs.github.io/xJet-coverage/), which installs with xJet, so run with `--coverage`:
 
 ```bash
-npm install -D @remotex-labs/xjet-coverage
 npx xjet --coverage
 ```
 
