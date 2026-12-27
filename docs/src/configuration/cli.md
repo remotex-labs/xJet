@@ -29,7 +29,7 @@ outside `src/legacy`.
 | `-b`, `--bail` | | `false` | Stop the run at the first failed suite. |
 | `-w`, `--watch` | | `false` | Rerun the affected suites when files change. See [Watch mode](#watch-mode). |
 | `--debug` | | `false` | Debug the specs: inline source maps, no timeouts, one suite at a time. See [Debugging](#debugging). |
-| `--runner` | name | all | Run the suites only on the [test runner](runners) with this name. |
+| `--runner` | name | all | Run the suites only on the [test runner](runners) with this name. A name that no runner has stops the run. |
 | `-v`, `--verbose` | | `false` | List every test, and keep xJet, Node.js, and `node_modules` frames in stack traces. |
 | `--noStackTrace` | | `false` | Leave the stack frames out of failures, keeping the message and the code frame, in every reporter. |
 | `--randomize` | | `false` | Shuffle the test order inside each describe. |

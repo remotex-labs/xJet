@@ -30,6 +30,7 @@ each replacing the one before key by key.
 The values of the file go through the same checks as the flags.
 A `filter` that is not a regular expression stops the run, and a log level in any case is accepted.
 A key that is the alias of a flag, such as Jest's `collectCoverageFrom`, counts as the flag's own name.
+The flags that pick what one run does, `--changed`, `--changedSince`, `--debug`, and `--runner`, exist only on the [command line](cli#options).
 
 ## Options
 

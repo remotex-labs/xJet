@@ -34,7 +34,7 @@ features:
     details: Counters built into your TypeScript count lines, functions, and branches on workers and remote runners, with Jest's reports and thresholds.
   - icon: 🧭
     title: Readable output
-    details: A live terminal view, code frames mapped to TypeScript, and json, JUnit, or custom reporters for CI.
+    details: A live terminal view, code frames mapped to TypeScript, and json, JUnit, TeamCity, or custom reporters for CI and IDEs.
   - icon: ⏱️
     title: Fake timers
     details: Control setTimeout, setInterval, and Date.now, with async helpers like waitFor and flushPromises.

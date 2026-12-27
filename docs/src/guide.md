@@ -83,7 +83,7 @@ and `2` when the run could not start, such as for an unknown flag, a broken conf
 | --- | --- |
 | Discovery | Files that match the [`files`](configuration/file#options) globs become suites, and positional paths narrow the set. `node_modules` and dot folders are skipped. |
 | Build | Each spec is bundled with esbuild in memory, as CommonJS with an external source map, on every run. |
-| Run | Up to [`parallel`](configuration/cli#options) suites run at once, each in a fresh worker thread with the real `process` and Node.js globals, or on [remote runners](configuration/runners). |
+| Run | Up to [`parallel`](configuration/cli#options) suites run at once, each in a fresh worker thread with the real `process` and Node.js globals, or on [remote runners](configuration/runners). A [debugged](configuration/cli#debugging) local run executes its one spec in the main process instead. |
 | Report | Results, logs, and errors stream back to the [reporter](configuration/output) as each test ends, and stack traces are mapped to the original sources. |
 | Coverage | When [coverage](configuration/coverage) is on, the counters built into each covered file report from every worker and runner, and are merged. |
 
