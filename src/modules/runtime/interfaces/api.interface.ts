@@ -8,9 +8,9 @@ import type { spyOnImplementation } from '@runtime/mock/spy.mock';
 import type { stripAnsi } from '@runtime/components/ansi.component';
 import type { stubEnv, stubGlobal, unstubAll } from '@runtime/mock/stub.mock';
 import type { fnImplementation, mockImplementation } from '@runtime/mock/fn.mock';
-import type { advanceTimersByTime, advanceTimersByTimeAsync, clearAllTimers } from '@runtime/timers/timers';
-import type { flushPromises, runAllTimers, runAllTimersAsync, runOnlyPendingTimers } from '@runtime/timers/timers';
-import type { runOnlyPendingTimersAsync, sleep, useFakeTimers, useRealTimers, waitFor } from '@runtime/timers/timers';
+import type { advanceTimersByTime, advanceTimersByTimeAsync, clearAllTimers } from '@runtime/services/timer.service';
+import type { flushPromises, runAllTimers, runAllTimersAsync, runOnlyPendingTimers } from '@runtime/services/timer.service';
+import type { runOnlyPendingTimersAsync, sleep, useFakeTimers, useRealTimers, waitFor } from '@runtime/services/timer.service';
 
 /**
  * The callback that a test or hook body receives when it declares one parameter more than its arguments.
