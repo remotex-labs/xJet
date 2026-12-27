@@ -6,7 +6,7 @@
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-brightgreen.svg)](https://opensource.org/licenses/MPL-2.0)
 [![Test CI](https://github.com/remotex-labs/xJet/actions/workflows/ci.yml/badge.svg)](https://github.com/remotex-labs/xJet/actions/workflows/ci.yml)
 [![Discord](https://img.shields.io/discord/1364348850696884234?logo=Discord&label=Discord)](https://discord.gg/BnEUkXJC)
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/remotex-labs/xJet)
+[![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue)](https://deepwiki.com/remotex-labs/xJet)
 
 A test runner for TypeScript and JavaScript. Its mission is to help you "Run Automated Tests Anywhere, Effortlessly."
 
