@@ -10,6 +10,7 @@ import type { EventKind, LogLevel, TestStatus } from '@constants/protocol.consta
  * @remarks
  * The stack is the one of the bundled script,
  * which the main process maps back to the sources with the source map of the spec.
+ * A failed comparison adds the two values it compared, and an error with a `cause` or nested errors lists them in `causes`.
  *
  * @example
  * ```ts
@@ -58,6 +59,56 @@ export interface ErrorPayloadInterface {
      */
 
     stack: string;
+
+    /**
+     * The expected value of a failed comparison, serialized as `expect` prints it.
+     *
+     * @remarks
+     * Set only when the matcher compared two values, such as `toBe` or `toEqual`,
+     * so an IDE can show the two values side by side.
+     *
+     * @example
+     * ```ts
+     * error.expected; // 'Object {\n  a: 2\n}'
+     * ```
+     *
+     * @since 2.0.0
+     */
+
+    expected?: string;
+
+    /**
+     * The received value of a failed comparison, serialized as `expect` prints it.
+     *
+     * @remarks
+     * It is set together with {@link ErrorPayloadInterface.expected}.
+     *
+     * @example
+     * ```ts
+     * error.actual; // 'Object {\n  a: 1\n}'
+     * ```
+     *
+     * @since 2.0.0
+     */
+
+    actual?: string;
+
+    /**
+     * The errors behind this one: its `cause` chain, then the errors of an `AggregateError`.
+     *
+     * @remarks
+     * The list is flat, so a cause carries only its name, its message, and its stack,
+     * and the causes of a cause follow it in the same list.
+     *
+     * @example
+     * ```ts
+     * error.causes; // [ { name: 'Error', message: 'ECONNREFUSED', stack: '...' } ]
+     * ```
+     *
+     * @since 2.0.0
+     */
+
+    causes?: Array<ErrorPayloadInterface>;
 }
 
 /**

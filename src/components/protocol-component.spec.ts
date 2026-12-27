@@ -77,6 +77,15 @@ describe('decodeEvent', () => {
         expect(event).toMatchObject({ errors: [ error ] });
     });
 
+    test('should carry the compared values and the causes of an error, and drop the fields that an error left empty', () => {
+        const cause = { name: 'Error', message: 'root', stack: '' };
+        const compared = { name: 'xJetExpectError', message: 'differ', stack: '', expected: '2', actual: '1', causes: [ cause ] };
+        const event = decodeEvent(encodeEvent({ kind: EventKind.Done, suite: 1, duration: 1, errors: [ compared, error ] }));
+
+        expect(event).toMatchObject({ errors: [ compared, error ] });
+        expect(Object.keys((<any> event).errors[1])).toEqual([ 'name', 'message', 'stack' ]);
+    });
+
     test('should read back a snapshot event, with a lone entry and a lone inline snapshot kept in their lists', () => {
         const event: EventType = { kind: EventKind.Snapshot, suite: 2, entries: [{ key: 'a 1', value: '3' }], inline: [{ line: 4, column: 9, value: '"x"' }] };
 
