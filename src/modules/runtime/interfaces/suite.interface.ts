@@ -533,4 +533,21 @@ export interface RuntimeOptionsInterface {
      */
 
     coverage?: boolean;
+
+    /**
+     * Whether the run is being debugged, which turns the timeouts of tests and hooks off.
+     *
+     * @remarks
+     * A test paused at a breakpoint would otherwise fail on its timeout while the debugger holds it.
+     * The wait for the timers that a suite leaves running keeps its limit, so a forgotten interval still ends the suite.
+     *
+     * @example
+     * ```ts
+     * options.debug; // true for xjet --debug
+     * ```
+     *
+     * @since 2.0.0
+     */
+
+    debug?: boolean;
 }
