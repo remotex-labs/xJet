@@ -816,14 +816,14 @@ export interface InlineSnapshotInterface {
 }
 
 /**
- * Sent once before `done` when the suite wrote or updated snapshots.
+ * Sent once before `done` when the suite wrote or updated snapshots, or left stored ones unchecked.
  *
  * @remarks
  * Snapshots travel with the events, so a remote runner writes them too, and the main process owns every file.
  *
  * @example
  * ```ts
- * const event: SnapshotEventInterface = { kind: EventKind.Snapshot, suite: 1, entries: [ entry ], inline: [] };
+ * const event: SnapshotEventInterface = { kind: EventKind.Snapshot, suite: 1, entries: [ entry ], inline: [], obsolete: [] };
  * ```
  *
  * @since 2.0.0
@@ -868,6 +868,24 @@ export interface SnapshotEventInterface extends BaseEventInterface {
      */
 
     inline: Array<InlineSnapshotInterface>;
+
+    /**
+     * The keys of the snapshot file that no test of the suite checked, such as the snapshots of a renamed test.
+     *
+     * @remarks
+     * A key that belongs to a test that did not pass, or did not run, is left out,
+     * since its snapshot was only unchecked this time.
+     * A suite that ended with an error reports none.
+     *
+     * @example
+     * ```ts
+     * event.obsolete; // [ 'math > old name 1' ]
+     * ```
+     *
+     * @since 2.0.0
+     */
+
+    obsolete: Array<string>;
 }
 
 /**

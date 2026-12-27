@@ -81,7 +81,8 @@ function structs(): Record<EventKind, Struct> {
             kind: 'u8',
             suite: 'u32le',
             entries: { kind: 0, type: new Struct({ key: '*utf8', value: '*utf8' }), shape: [ 0 ] },
-            inline: { kind: 0, type: new Struct({ line: 'u32le', column: 'u32le', value: '*utf8' }), shape: [ 0 ] }
+            inline: { kind: 0, type: new Struct({ line: 'u32le', column: 'u32le', value: '*utf8' }), shape: [ 0 ] },
+            obsolete: { kind: 0, type: new Struct({ key: '*utf8' }), shape: [ 0 ] }
         })
     };
 }
@@ -131,6 +132,7 @@ function pairs(list: Array<[ number, number ]> | [ number, number ]): Array<[ nu
  */
 
 export function encodeEvent(event: EventType): Buffer {
+    if (event.kind === EventKind.Snapshot) return structs()[event.kind].toBuffer({ ...event, obsolete: event.obsolete.map(key => ({ key })) });
     if (event.kind !== EventKind.Coverage) return structs()[event.kind].toBuffer(event);
 
     return structs()[event.kind].toBuffer({
@@ -222,7 +224,10 @@ export function decodeEvent(data: string | Uint8Array): EventType | undefined {
     try {
         const event = <EventType> struct.toObject(Buffer.from(data.buffer, data.byteOffset, data.byteLength));
         if ('errors' in event) event.errors = (<Array<ErrorPayloadInterface>> []).concat(event.errors).map(errorOf);
-        if (event.kind === EventKind.Snapshot) Object.assign(event, { entries: [ event.entries ].flat(), inline: [ event.inline ].flat() });
+        if (event.kind === EventKind.Snapshot) {
+            const obsolete = (<Array<{ key: string }>> []).concat(<Array<{ key: string }>> <unknown> event.obsolete).map(({ key }) => key);
+            Object.assign(event, { entries: [ event.entries ].flat(), inline: [ event.inline ].flat(), obsolete });
+        }
         if ('files' in event) event.files = (<Array<CoverageFileInterface>> []).concat(event.files).map(({ path, meta, statements, functions, branches }) => ({
             path,
             meta: {
