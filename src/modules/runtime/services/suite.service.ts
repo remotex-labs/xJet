@@ -257,7 +257,8 @@ export class SuiteService {
      * An error goes into `done` when it happens while the spec loads, outside any test,
      * or in a stray promise after its test ended.
      * A stray error during a test fails that test.
-     * A spec that declares no test also ends with an error in `done`.
+     * A spec that declares no test, counting the tests inside its describe blocks, also ends with an error in `done`.
+ * A describe block without a test is reported as a warning at its own line, so a forgotten body does not pass unseen.
      * After the last test, the suite waits while its timers are pending, so an error that a test left behind lands here.
      * When the run collects coverage, the counters of the coverage global go out in `coverage` before `done`.
      *
@@ -280,7 +281,12 @@ export class SuiteService {
 
         try {
             await collect();
-            if (this.root.children.length === 0) throw new Error('The suite does not declare any test.');
+            if (this.countTests(this.root) === 0) throw new Error('The suite does not declare any test.');
+            for (const node of this.emptyDescribes(this.root)) {
+                const [ line, column ] = node.location;
+                const message = `The describe "${ this.namesOf(node).join(' > ') }" declares no test.`;
+                this.emit({ kind: EventKind.Log, suite: this.options.suite, id: 0, level: LogLevel.Warn, line, column, message });
+            }
 
             this.only = this.hasOnly(this.root);
             this.filter = this.options.filter === undefined ? undefined : new RegExp(this.options.filter);
@@ -320,10 +326,7 @@ export class SuiteService {
      */
 
     testName(): string {
-        const names: Array<string> = [];
-        for (let at: NodeInterface | undefined = this.test; at && at !== this.root; at = at.parent) names.unshift(at.name);
-
-        return names.join(' > ');
+        return this.namesOf(this.test).join(' > ');
     }
 
     /**
@@ -571,6 +574,57 @@ export class SuiteService {
     }
 
     /**
+     * Counts the tests inside a describe block, at any depth.
+     *
+     * @param node - The describe block
+     * @returns The number of tests, `test.todo` and skipped tests included
+     *
+     * @remarks
+     * The run checks the root after the spec loads, so a spec whose describe blocks are all empty fails like one without any.
+     *
+     * @since 2.0.0
+     */
+
+    private countTests(node: DescribeNodeInterface): number {
+        return node.children.reduce((count, child) => count + ('children' in child ? this.countTests(child) : 1), 0);
+    }
+
+    /**
+     * Lists the describe blocks that hold no test at any depth, outermost first.
+     *
+     * @param node - The describe block to search
+     * @returns The empty blocks, without the empty blocks inside them
+     *
+     * @remarks
+     * Only the outermost empty block is listed, so one forgotten body does not warn once for each block inside it.
+     *
+     * @since 2.0.0
+     */
+
+    private emptyDescribes(node: DescribeNodeInterface): Array<DescribeNodeInterface> {
+        return node.children.flatMap(child => !('children' in child) ? [] : this.countTests(child) === 0 ? [ child ] : this.emptyDescribes(child));
+    }
+
+    /**
+     * Lists the names of a node and of the describe blocks around it.
+     *
+     * @param node - The node, absent outside a test
+     * @returns The names, outermost first, without the root
+     *
+     * @remarks
+     * Joined with ` > `, they make the full name that `--filter` matches and that snapshot keys start with.
+     *
+     * @since 2.0.0
+     */
+
+    private namesOf(node?: NodeInterface): Array<string> {
+        const names: Array<string> = [];
+        for (let at = node; at && at !== this.root; at = at.parent) names.unshift(at.name);
+
+        return names;
+    }
+
+    /**
      * Tells whether a node or anything inside it is marked `.only`.
      *
      * @param node - The node
@@ -612,8 +666,7 @@ export class SuiteService {
         if (test.flags.skip || test.flags.todo || (this.only && !only)) return false;
         if (!this.filter && !this.options.exact?.length) return true;
 
-        const names: Array<string> = [];
-        for (let at: NodeInterface | undefined = test; at && at !== this.root; at = at.parent) names.unshift(at.name);
+        const names = this.namesOf(test);
 
         return Boolean(this.filter?.test(names.join(' > '))) || (this.options.exact ?? []).some(path => path.every((name, index) => names[index] === name));
     }
