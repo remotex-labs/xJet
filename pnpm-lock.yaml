@@ -14,9 +14,9 @@ importers:
       '@remotex-labs/xglob':
         specifier: ^1.0.0
         version: 1.0.0
-      '@remotex-labs/xinject':
-        specifier: ^1.0.0
-        version: 1.0.0
+      '@remotex-labs/xjet-coverage':
+        specifier: ^1.1.0
+        version: 1.1.0(esbuild@0.28.2)
       '@remotex-labs/xjet-expect':
         specifier: ^3.0.0
         version: 3.0.0
@@ -42,9 +42,6 @@ importers:
       '@remotex-labs/xjet':
         specifier: ^2.0.0
         version: 2.0.0(@remotex-labs/xjet-coverage@1.1.0(esbuild@0.28.2))
-      '@remotex-labs/xjet-coverage':
-        specifier: ^1.1.0
-        version: 1.1.0(esbuild@0.28.2)
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
