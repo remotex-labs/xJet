@@ -49,6 +49,14 @@ export class SnapshotService {
     readonly inline: Array<InlineSnapshotInterface> = [];
 
     /**
+     * The keys of the snapshot file that a test checked, whether they matched or not.
+     *
+     * @since 2.0.0
+     */
+
+    private readonly checked = new Set<string>();
+
+    /**
      * How many snapshots each test took so far, by its name and hint.
      *
      * @since 2.0.0
@@ -94,6 +102,7 @@ export class SnapshotService {
         this.counts.set(base, count);
 
         const key = `${ base } ${ count }`;
+        this.checked.add(key);
         const value = serialize(received).join('\n');
         if (this.rewrite(this.stored[key], value, `Snapshot "${ key }" does not match.`)) this.entries.push({ key, value });
     }
@@ -120,6 +129,30 @@ export class SnapshotService {
         const value = serialize(received).join('\n');
         const stored = inline === undefined ? undefined : dedent(inline);
         if (this.rewrite(stored, value, 'Inline snapshot does not match.')) this.inline.push({ line: location[0], column: location[1], value });
+    }
+
+    /**
+     * Lists the stored snapshots that no test checked.
+     *
+     * @param unfinished - The full names of the tests that did not pass, or did not run
+     * @returns The keys, in the order of the snapshot file
+     *
+     * @remarks
+     * A key starts with the full name of its test, so a key of an unfinished test is left out:
+     * its test was skipped, filtered out, or failed before it reached its snapshot, which is still valid.
+     * What remains belongs to a test that no longer exists, or to a snapshot that its test no longer takes.
+     *
+     * @example
+     * ```ts
+     * snapshots.obsolete([]);                   // [ 'math > old name 1' ]
+     * snapshots.obsolete([ 'math > old name' ]); // []
+     * ```
+     *
+     * @since 2.0.0
+     */
+
+    obsolete(unfinished: Array<string>): Array<string> {
+        return Object.keys(this.stored).filter(key => !this.checked.has(key) && !unfinished.some(name => key.startsWith(`${ name } `) || key.startsWith(`${ name }: `)));
     }
 
     /**
