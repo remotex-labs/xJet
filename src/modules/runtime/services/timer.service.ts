@@ -2,7 +2,7 @@
  * Type-only imports erased during TypeScript compilation.
  */
 
-import type { FakeTimerInterface, WaitForOptionsInterface } from '@runtime/timers/interfaces/timers.interface';
+import type { FakeTimerInterface, WaitForOptionsInterface } from '@runtime/services/interfaces/timer-service.interface';
 
 /**
  * The timer functions of the worker, captured before any test can fake them.

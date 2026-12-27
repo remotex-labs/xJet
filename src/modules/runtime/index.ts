@@ -8,9 +8,9 @@ import type { RuntimeOptionsInterface } from '@runtime/interfaces/suite.interfac
  * Imports
  */
 
-import * as timers from '@runtime/timers/timers';
 import { expect } from '@remotex-labs/xjet-expect';
 import { LogLevel } from '@constants/protocol.constant';
+import * as timers from '@runtime/services/timer.service';
 import { spyOnImplementation } from '@runtime/mock/spy.mock';
 import { format } from '@runtime/components/printf.component';
 import { stripAnsi } from '@runtime/components/ansi.component';

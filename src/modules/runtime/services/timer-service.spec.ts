@@ -2,9 +2,9 @@
  * Imports
  */
 
-import { runOnlyPendingTimersAsync, useFakeTimers, useRealTimers, waitFor } from '@runtime/timers/timers';
-import { advanceTimersByTime, advanceTimersByTimeAsync, clearAllTimers, real } from '@runtime/timers/timers';
-import { flushPromises, runAllTimers, runAllTimersAsync, runOnlyPendingTimers } from '@runtime/timers/timers';
+import { runOnlyPendingTimersAsync, useFakeTimers, useRealTimers, waitFor } from '@runtime/services/timer.service';
+import { advanceTimersByTime, advanceTimersByTimeAsync, clearAllTimers, real } from '@runtime/services/timer.service';
+import { flushPromises, runAllTimers, runAllTimersAsync, runOnlyPendingTimers } from '@runtime/services/timer.service';
 
 /**
  * Tests
