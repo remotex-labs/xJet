@@ -16,7 +16,7 @@
 
 export interface FakeTimerInterface {
     /**
-     * The id that `setTimeout` or `setInterval` returned.
+     * The id of the timer, which the handle from `setTimeout` or `setInterval` converts to.
      *
      * @example
      * ```ts

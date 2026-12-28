@@ -79,6 +79,148 @@ describe('useFakeTimers', () => {
     });
 });
 
+describe('the handle of a fake timer', () => {
+    test('should restart the full delay on refresh', () => {
+        useFakeTimers();
+        const callback = xJet.fn();
+        const timer = setTimeout(callback, 100);
+
+        advanceTimersByTime(80);
+        expect(timer.refresh()).toBe(timer);
+
+        advanceTimersByTime(99);
+        expect(callback).not.toHaveBeenCalled();
+
+        advanceTimersByTime(1);
+        expect(callback).toHaveBeenCalledTimes(1);
+    });
+
+    test('should restart the current period of an interval on refresh', () => {
+        useFakeTimers();
+        const callback = xJet.fn();
+        const timer = setInterval(callback, 10);
+
+        advanceTimersByTime(8);
+        timer.refresh();
+        advanceTimersByTime(9);
+        expect(callback).not.toHaveBeenCalled();
+
+        advanceTimersByTime(11);
+        expect(callback).toHaveBeenCalledTimes(2);
+    });
+
+    test('should run a refreshed timer after the ones already due at the same time', () => {
+        useFakeTimers();
+        const order: Array<string> = [];
+        const timer = setTimeout(() => order.push('refreshed'), 10);
+        setTimeout(() => order.push('other'), 10);
+        timer.refresh();
+
+        advanceTimersByTime(10);
+        expect(order).toEqual([ 'other', 'refreshed' ]);
+    });
+
+    test('should schedule a timer that already fired again on refresh', () => {
+        useFakeTimers();
+        const callback = xJet.fn();
+        const timer = setTimeout(callback, 10, 'a');
+
+        advanceTimersByTime(10);
+        timer.refresh();
+        advanceTimersByTime(10);
+
+        expect(callback).toHaveBeenCalledTimes(2);
+        expect(callback).toHaveBeenLastCalledWith('a');
+    });
+
+    test('should leave a cleared timer cleared on refresh', () => {
+        useFakeTimers();
+        const callback = xJet.fn();
+        const pending = setTimeout(callback, 10);
+        clearTimeout(pending);
+        pending.refresh();
+        runAllTimers();
+        expect(callback).not.toHaveBeenCalled();
+
+        const fired = setTimeout(callback, 10);
+        runAllTimers();
+        clearTimeout(fired);
+        fired.refresh();
+        runAllTimers();
+        expect(callback).toHaveBeenCalledTimes(1);
+    });
+
+    test('should keep a leftover handle out of the next fake clock', () => {
+        useFakeTimers();
+        const callback = xJet.fn();
+        const pending = setTimeout(callback, 10);
+        const fired = setTimeout(() => undefined, 0);
+        advanceTimersByTime(0);
+
+        useRealTimers();
+        pending.refresh();
+        fired.refresh();
+
+        useFakeTimers();
+        const start = Date.now();
+        pending.refresh();
+        runAllTimers();
+
+        expect(callback).not.toHaveBeenCalled();
+        expect(Date.now()).toBe(start);
+    });
+
+    test('should track ref and unref and still fire an unreferenced timer', () => {
+        useFakeTimers();
+        const callback = xJet.fn();
+        const timer = setTimeout(callback, 10);
+
+        expect(timer.hasRef()).toBe(true);
+        expect(timer.unref()).toBe(timer);
+        expect(timer.hasRef()).toBe(false);
+        expect(timer.ref()).toBe(timer);
+        expect(timer.hasRef()).toBe(true);
+
+        timer.unref();
+        advanceTimersByTime(10);
+        expect(callback).toHaveBeenCalledTimes(1);
+    });
+
+    test('should cancel the timer on close and on dispose', () => {
+        useFakeTimers();
+        const callback = xJet.fn();
+        const timer = setTimeout(callback, 10);
+
+        expect(timer.close()).toBe(timer);
+        setInterval(callback, 10)[Symbol.dispose]();
+
+        runAllTimers();
+        expect(callback).not.toHaveBeenCalled();
+    });
+
+    test('should convert to an id that clearTimeout accepts', () => {
+        useFakeTimers();
+        const callback = xJet.fn();
+        const id = Number(setTimeout(callback, 10));
+        clearTimeout(id);
+
+        runAllTimers();
+        expect(id).toBeGreaterThan(0);
+        expect(callback).not.toHaveBeenCalled();
+    });
+
+    test('should ignore a value that is no timer when clearing', () => {
+        useFakeTimers();
+        const callback = xJet.fn();
+        setTimeout(callback, 10);
+        clearTimeout(undefined);
+        clearTimeout(<any> null);
+
+        runAllTimers();
+        expect(callback).toHaveBeenCalledTimes(1);
+    });
+});
+
 describe('useRealTimers', () => {
     test('should restore the real functions and drop pending fake timers', () => {
         useFakeTimers();

@@ -63,7 +63,7 @@ export function sleep(ms: number = 0): Promise<void> {
  * @since 2.0.0
  */
 
-let scheduled: Map<number, FakeTimerInterface> | undefined;
+let scheduled: Map<number, FakeTimeout> | undefined;
 
 /**
  * Returns the scheduled fake timers, creating the map on first use, so importing this file runs nothing.
@@ -76,7 +76,7 @@ let scheduled: Map<number, FakeTimerInterface> | undefined;
  * @since 2.0.0
  */
 
-function timers(): Map<number, FakeTimerInterface> {
+function timers(): Map<number, FakeTimeout> {
     return scheduled ??= new Map();
 }
 
@@ -97,27 +97,306 @@ let now = 0;
 let nextId = 1;
 
 /**
+ * The handle that the fake `setTimeout` and `setInterval` return, with the methods of Node's `Timeout`.
+ *
+ * @remarks
+ * The handle is also the entry in the schedule, so {@link FakeTimeout.refresh} moves the timer itself.
+ * It converts to its numeric id, so code that treats the handle as a number still works.
+ *
+ * @example
+ * ```ts
+ * xJet.useFakeTimers();
+ * const timer = setTimeout(done, 1000).unref();
+ * xJet.advanceTimersByTime(600);
+ * timer.refresh();
+ * xJet.advanceTimersByTime(600); // done has not run yet
+ * xJet.advanceTimersByTime(400); // done runs
+ * ```
+ *
+ * @see FakeTimerInterface
+ * @since 2.1.1
+ */
+
+class FakeTimeout implements FakeTimerInterface {
+    /**
+     * The id that identifies the timer in the schedule.
+     *
+     * @example
+     * ```ts
+     * timer.id; // 1
+     * ```
+     *
+     * @since 2.1.1
+     */
+
+    readonly id: number = nextId++;
+
+    /**
+     * The virtual time at which the timer fires next, in milliseconds.
+     *
+     * @example
+     * ```ts
+     * timer.time; // 1000
+     * ```
+     *
+     * @since 2.1.1
+     */
+
+    time: number = 0;
+
+    /**
+     * Whether something cleared the timer, after which {@link FakeTimeout.refresh} cannot bring it back.
+     *
+     * @since 2.1.1
+     */
+
+    private cleared: boolean = false;
+
+    /**
+     * The flag that {@link FakeTimeout.ref} and {@link FakeTimeout.unref} set.
+     *
+     * @since 2.1.1
+     */
+
+    private referenced: boolean = true;
+
+    /**
+     * Creates the handle and schedules its timer.
+     *
+     * @param callback - The function to call
+     * @param delay - The delay in milliseconds, already normalized
+     * @param interval - The repeat interval, or `null` for a one-shot timer
+     * @param args - The arguments that the callback receives
+     *
+     * @example
+     * ```ts
+     * new FakeTimeout(done, 1000, null, []); // fires once, a virtual second from now
+     * ```
+     *
+     * @since 2.1.1
+     */
+
+    constructor(
+        readonly callback: (...args: Array<unknown>) => void,
+        private readonly delay: number,
+        readonly interval: number | null,
+        readonly args: Array<unknown>
+    ) {
+        this.arm();
+    }
+
+    /**
+     * Marks the timer as one that keeps the process alive.
+     *
+     * @returns The same handle
+     *
+     * @remarks
+     * A fake timer never holds the process, so this only changes what {@link FakeTimeout.hasRef} reports.
+     *
+     * @example
+     * ```ts
+     * timer.ref().hasRef(); // true
+     * ```
+     *
+     * @since 2.1.1
+     */
+
+    ref(): this {
+        this.referenced = true;
+
+        return this;
+    }
+
+    /**
+     * Marks the timer as one that does not keep the process alive.
+     *
+     * @returns The same handle
+     *
+     * @remarks
+     * The timer still fires when the virtual clock reaches it.
+     *
+     * @example
+     * ```ts
+     * timer.unref().hasRef(); // false
+     * ```
+     *
+     * @since 2.1.1
+     */
+
+    unref(): this {
+        this.referenced = false;
+
+        return this;
+    }
+
+    /**
+     * Tells whether the timer is marked as one that keeps the process alive.
+     *
+     * @returns `true` unless the last call was {@link FakeTimeout.unref}
+     *
+     * @remarks
+     * A new timer starts referenced, as in Node.
+     *
+     * @example
+     * ```ts
+     * setTimeout(done, 1000).hasRef(); // true
+     * ```
+     *
+     * @since 2.1.1
+     */
+
+    hasRef(): boolean {
+        return this.referenced;
+    }
+
+    /**
+     * Restarts the full delay of the timer from the current virtual time.
+     *
+     * @returns The same handle
+     *
+     * @remarks
+     * As in Node, a one-shot timer that already fired is scheduled again, and a cleared timer stays cleared.
+     * It does nothing once the real timers are back, so a leftover handle cannot reach a later test.
+     *
+     * @example
+     * ```ts
+     * const timer = setTimeout(done, 100);
+     * xJet.advanceTimersByTime(80);
+     * timer.refresh();
+     * xJet.advanceTimersByTime(80); // done has not run yet
+     * xJet.advanceTimersByTime(20); // done runs
+     * ```
+     *
+     * @since 2.1.1
+     */
+
+    refresh(): this {
+        if (!this.cleared && globalThis.setTimeout !== real.setTimeout) this.arm();
+
+        return this;
+    }
+
+    /**
+     * Clears the timer, as `clearTimeout` does.
+     *
+     * @returns The same handle
+     *
+     * @remarks
+     * Clearing a timer that already fired still matters, since it stops a later {@link FakeTimeout.refresh}.
+     *
+     * @example
+     * ```ts
+     * setTimeout(done, 100).close();
+     * xJet.runAllTimers(); // done never runs
+     * ```
+     *
+     * @since 2.1.1
+     */
+
+    close(): this {
+        this.cleared = true;
+        timers().delete(this.id);
+
+        return this;
+    }
+
+    /**
+     * Converts the handle to its numeric id.
+     *
+     * @returns The timer id
+     *
+     * @remarks
+     * `clearTimeout` and `clearInterval` accept this id in place of the handle.
+     *
+     * @example
+     * ```ts
+     * clearTimeout(Number(timer)); // clears the timer
+     * ```
+     *
+     * @since 2.1.1
+     */
+
+    [Symbol.toPrimitive](): number {
+        return this.id;
+    }
+
+    /**
+     * Clears the timer when a `using` declaration goes out of scope.
+     *
+     * @remarks
+     * It does the same as {@link FakeTimeout.close}.
+     *
+     * @example
+     * ```ts
+     * {
+     *     using timer = setTimeout(done, 100);
+     * }
+     * xJet.runAllTimers(); // done never runs
+     * ```
+     *
+     * @since 2.1.1
+     */
+
+    [Symbol.dispose](): void {
+        this.close();
+    }
+
+    /**
+     * Places the timer at the end of the schedule, a full delay from now.
+     *
+     * @remarks
+     * Deleting the entry first moves it behind the timers already due at the same time,
+     * since the schedule breaks ties by insertion order.
+     *
+     * @since 2.1.1
+     */
+
+    private arm(): void {
+        this.time = now + this.delay;
+        timers().delete(this.id);
+        timers().set(this.id, this);
+    }
+}
+
+/**
  * Schedules a fake timer.
  *
  * @param callback - The function to call
  * @param delay - The delay in milliseconds
  * @param interval - Whether the timer repeats
  * @param args - The arguments that the callback receives
- * @returns The timer id
+ * @returns The handle of the timer
  *
  * @remarks
  * A negative or missing delay counts as `0`, as in Node.
  * An interval timer repeats every `delay` milliseconds, and at least every millisecond.
  *
- * @since 2.0.0
+ * @since 2.1.1
  */
 
-function schedule(callback: (...args: Array<unknown>) => void, delay: unknown, interval: boolean, args: Array<unknown>): number {
+function schedule(
+    callback: (...args: Array<unknown>) => void, delay: unknown, interval: boolean, args: Array<unknown>
+): FakeTimeout {
     const ms = Math.max(0, Number(delay) || 0);
-    const id = nextId++;
-    timers().set(id, { id, callback, args, time: now + ms, interval: interval ? Math.max(1, ms) : null });
 
-    return id;
+    return new FakeTimeout(callback, ms, interval ? Math.max(1, ms) : null, args);
+}
+
+/**
+ * Clears a fake timer.
+ *
+ * @param timer - The handle or its numeric id, where any other value is ignored
+ *
+ * @remarks
+ * A handle is closed directly rather than looked up,
+ * because a timer that already fired has left the schedule and must still lose its `refresh`.
+ *
+ * @since 2.1.1
+ */
+
+function clear(timer: unknown): void {
+    if (timer instanceof FakeTimeout) timer.close();
+    else timers().get(Number(timer))?.close();
 }
 
 /**
@@ -127,6 +406,7 @@ function schedule(callback: (...args: Array<unknown>) => void, delay: unknown, i
  * `setTimeout`, `setInterval`, `clearTimeout`, and `clearInterval` schedule on the virtual clock,
  * and `Date.now` reads it, starting from the real time when the fake timers are installed.
  * Callbacks receive the arguments they were scheduled with.
+ * `setTimeout` and `setInterval` return a handle with the methods of Node's `Timeout`, such as `unref` and `refresh`.
  * Calling it again restarts the virtual clock from the real time but keeps the pending timers.
  *
  * @example
@@ -142,9 +422,9 @@ function schedule(callback: (...args: Array<unknown>) => void, delay: unknown, i
 export function useFakeTimers(): void {
     now = real.now();
     const global = <Record<string, unknown>> globalThis;
-    global.setTimeout = (cb: () => void, delay?: number, ...args: Array<unknown>): number => schedule(cb, delay, false, args);
-    global.setInterval = (cb: () => void, delay?: number, ...args: Array<unknown>): number => schedule(cb, delay, true, args);
-    global.clearTimeout = global.clearInterval = (id: number): boolean => timers().delete(Number(id));
+    global.setTimeout = (cb: () => void, delay?: number, ...args: Array<unknown>): FakeTimeout => schedule(cb, delay, false, args);
+    global.setInterval = (cb: () => void, delay?: number, ...args: Array<unknown>): FakeTimeout => schedule(cb, delay, true, args);
+    global.clearTimeout = global.clearInterval = clear;
     Date.now = (): number => now;
 }
 
@@ -165,7 +445,7 @@ export function useFakeTimers(): void {
  */
 
 export function useRealTimers(): void {
-    timers().clear();
+    clearAllTimers();
     Object.assign(globalThis, {
         setTimeout: real.setTimeout,
         clearTimeout: real.clearTimeout,
@@ -192,7 +472,7 @@ export function useRealTimers(): void {
  */
 
 export function clearAllTimers(): void {
-    timers().clear();
+    for (const timer of timers().values()) timer.close();
 }
 
 /**
@@ -208,8 +488,8 @@ export function clearAllTimers(): void {
  * @since 2.0.0
  */
 
-function nextTimer(until: number, only?: Set<number>): FakeTimerInterface | undefined {
-    let next: FakeTimerInterface | undefined;
+function nextTimer(until: number, only?: Set<number>): FakeTimeout | undefined {
+    let next: FakeTimeout | undefined;
     for (const timer of timers().values()) {
         if (timer.time > until || (only && !only.has(timer.id))) continue;
         if (!next || timer.time < next.time) next = timer;
@@ -229,7 +509,7 @@ function nextTimer(until: number, only?: Set<number>): FakeTimerInterface | unde
  * @since 2.0.0
  */
 
-function fire(timer: FakeTimerInterface): void {
+function fire(timer: FakeTimeout): void {
     now = Math.max(now, timer.time);
     if (timer.interval === null) timers().delete(timer.id);
     else timer.time += timer.interval;
