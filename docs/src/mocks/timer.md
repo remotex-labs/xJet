@@ -57,6 +57,35 @@ test('ticks five times', () => {
 });
 ```
 
+## Timer handles
+
+The fake `setTimeout` and `setInterval` return a handle with the methods of Node's `Timeout`, so code that calls
+`.unref()` or `.refresh()` runs unchanged:
+
+| Method | Description |
+| --- | --- |
+| `refresh()` | Restart the full delay from the current virtual time. A timer that already fired runs again, a cleared one does not. |
+| `unref()`, `ref()`, `hasRef()` | Set and read the flag. An unreferenced fake timer still fires. |
+| `close()` | Clear the timer, as `clearTimeout` does. |
+
+```ts
+test('holds the save until the typing stops', () => {
+    xJet.useFakeTimers();
+    const save = xJet.fn();
+    const timer = setTimeout(save, 100);
+
+    xJet.advanceTimersByTime(80);
+    timer.refresh();
+    xJet.advanceTimersByTime(80);
+    expect(save).not.toHaveBeenCalled();
+
+    xJet.advanceTimersByTime(20);
+    expect(save).toHaveBeenCalledTimes(1);
+});
+```
+
+The handle converts to a numeric id, and `clearTimeout` and `clearInterval` accept either one.
+
 ## Pending timers only
 
 ```ts
